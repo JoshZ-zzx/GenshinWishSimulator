@@ -1,0 +1,37 @@
+name: 自动测试
+run-name: 测试 · ${{ github.event.head_commit.message || github.event.pull_request.title }}
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: 概率引擎、存档与图片脚本测试
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 读取代码
+        uses: actions/checkout@v6
+      - name: 准备 Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: 运行前端测试
+        run: npm test
+      - name: 准备 Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: 安装图片处理库
+        run: python -m pip install 'Pillow==12.0.0'
+      - name: 运行图片脚本测试
+        run: python -m unittest discover -s tests -p 'test_sync_assets.py' -v

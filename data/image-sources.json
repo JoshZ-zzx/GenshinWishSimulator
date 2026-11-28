@@ -1303,5 +1303,85 @@
       "https://enka.network/ui/UI_AvatarIcon_Valeriy.png"
     ],
     "type": "characters"
+  },
+  {
+    "name": "溢彩心念",
+    "urls": [
+      "https://enka.network/ui/UI_EquipIcon_Catalyst_VaresaTransformer.png",
+      "https://gi.yatta.moe/assets/UI/UI_EquipIcon_Catalyst_VaresaTransformer.png"
+    ],
+    "type": "weapons"
+  },
+  {
+    "name": "星鹫赤羽",
+    "urls": [
+      "https://enka.network/ui/UI_EquipIcon_Bow_Qoyllorsnova.png",
+      "https://gi.yatta.moe/assets/UI/UI_EquipIcon_Bow_Qoyllorsnova.png"
+    ],
+    "type": "weapons"
+  },
+  {
+    "name": "岩峰巡歌",
+    "urls": [
+      "https://enka.network/ui/UI_EquipIcon_Sword_XochitlsTube.png",
+      "https://gi.yatta.moe/assets/UI/UI_EquipIcon_Sword_XochitlsTube.png"
+    ],
+    "type": "weapons"
+  },
+  {
+    "name": "冲浪时光",
+    "urls": [
+      "https://enka.network/ui/UI_EquipIcon_Catalyst_MechaPufferfish.png",
+      "https://gi.yatta.moe/assets/UI/UI_EquipIcon_Catalyst_MechaPufferfish.png"
+    ],
+    "type": "weapons"
+  },
+  {
+    "name": "山王长牙",
+    "urls": [
+      "https://enka.network/ui/UI_EquipIcon_Claymore_EmeraldSword.png",
+      "https://gi.yatta.moe/assets/UI/UI_EquipIcon_Claymore_EmeraldSword.png"
+    ],
+    "type": "weapons"
+  },
+  {
+    "name": "缀花之翎",
+    "urls": [
+      "https://enka.network/ui/UI_EquipIcon_Bow_Umpakati.png",
+      "https://gi.yatta.moe/assets/UI/UI_EquipIcon_Bow_Umpakati.png"
+    ],
+    "type": "weapons"
+  },
+  {
+    "name": "乘浪的回旋",
+    "urls": [
+      "https://enka.network/ui/UI_EquipIcon_Catalyst_Umpakati.png",
+      "https://gi.yatta.moe/assets/UI/UI_EquipIcon_Catalyst_Umpakati.png"
+    ],
+    "type": "weapons"
+  },
+  {
+    "name": "镇山之钉",
+    "urls": [
+      "https://enka.network/ui/UI_EquipIcon_Pole_Umpakati.png",
+      "https://gi.yatta.moe/assets/UI/UI_EquipIcon_Pole_Umpakati.png"
+    ],
+    "type": "weapons"
+  },
+  {
+    "name": "硕果钩",
+    "urls": [
+      "https://enka.network/ui/UI_EquipIcon_Claymore_Umpakati.png",
+      "https://gi.yatta.moe/assets/UI/UI_EquipIcon_Claymore_Umpakati.png"
+    ],
+    "type": "weapons"
+  },
+  {
+    "name": "弥坚骨",
+    "urls": [
+      "https://enka.network/ui/UI_EquipIcon_Sword_Umpakati.png",
+      "https://gi.yatta.moe/assets/UI/UI_EquipIcon_Sword_Umpakati.png"
+    ],
+    "type": "weapons"
   }
 ]

@@ -95,12 +95,9 @@
       var settingsDraftCatalogs = null;
       var settingsDraftElements = null;
       var wishState = clone(DEFAULT_STATE);
+      var chronicled = clone(DEFAULT_CHRONICLED);
       var pulling = false;
       var toastTimer = 0;
-      var lastPredictionResults = null;
-      var lastPredictionContext = null;
-      var lastPredictionHistogram = null;
-      var predictionRunning = false;
 
       function id(name) {
         return document.getElementById(name);
@@ -420,6 +417,61 @@
         };
       }
 
+      function sanitizeChronicled(value) {
+        value =
+          value && typeof value === "object"
+            ? value
+            : {};
+
+        var type =
+          value.targetType === "武器"
+            ? "武器"
+            : "角色";
+
+        var pool = chronicledTargetPool(
+          CHRONICLED_BANNER,
+          type
+        );
+
+        var targetKept =
+          pool.indexOf(value.targetName) !== -1;
+
+        if (!targetKept) {
+          type = "角色";
+        }
+
+        var name = targetKept
+          ? value.targetName
+          : DEFAULT_CHRONICLED.targetName;
+
+        // Fate is per period: a different banner id or a replaced target clears it.
+        var sameBanner =
+          value.bannerId === CHRONICLED_BANNER.id;
+
+        return {
+          bannerId: CHRONICLED_BANNER.id,
+          targetName: name,
+          targetType: type,
+          fate:
+            sameBanner && targetKept
+              ? clampInteger(value.fate, 0, 1)
+              : 0,
+          fivePity: clampInteger(value.fivePity, 0, 89),
+          fourPity: clampInteger(value.fourPity, 0, 99),
+          total: clampInteger(value.total, 0, 1000000000),
+          totalFive: clampInteger(value.totalFive, 0, 1000000000),
+          totalFour: clampInteger(value.totalFour, 0, 1000000000),
+          totalThree: clampInteger(value.totalThree, 0, 1000000000),
+          targetCount: clampInteger(value.targetCount, 0, 1000000000),
+          offTargetCount: clampInteger(value.offTargetCount, 0, 1000000000),
+          fivePitySum: clampInteger(value.fivePitySum, 0, 90000000000),
+          fourPitySum: clampInteger(value.fourPitySum, 0, 10000000000),
+          targetCyclePulls: clampInteger(value.targetCyclePulls, 0, 1000000000),
+          lastTargetPulls: clampInteger(value.lastTargetPulls, 0, 1000000000),
+          targetPullsSum: clampInteger(value.targetPullsSum, 0, 100000000000)
+        };
+      }
+
       function loadData() {
         try {
           var raw =
@@ -450,11 +502,15 @@
 
           wishState =
             sanitizeState(saved.state);
+
+          chronicled =
+            sanitizeChronicled(saved.chronicled);
         } catch (error) {
           config = clone(DEFAULT_CONFIG);
           catalogs = clone(DEFAULT_CATALOGS);
           elementMap = clone(DEFAULT_ELEMENTS);
           wishState = clone(DEFAULT_STATE);
+          chronicled = clone(DEFAULT_CHRONICLED);
         }
       }
 
@@ -465,6 +521,7 @@
             JSON.stringify({
               config: config,
               state: wishState,
+              chronicled: chronicled,
               catalogs: catalogs,
               elements: elementMap
             })
@@ -818,6 +875,12 @@
 
         id("ten-wish").disabled =
           disabled;
+
+        id("chron-single").disabled =
+          disabled;
+
+        id("chron-ten").disabled =
+          disabled;
         renderCurrentBanners();
       }
 
@@ -1062,10 +1125,6 @@
 
       function selectCurrentBanner(name) {
         if (pulling || CURRENT_BANNERS.fiveStars.indexOf(name) === -1) return;
-        if (predictionRunning) {
-          showToast("请等待本次预测完成后再切换卡池");
-          return;
-        }
         // Restore preset characters even if they were removed in custom settings.
         catalogs.standardFive = catalogs.standardFive.filter(function (item) { return item !== name; });
         catalogs.limitedFive = unique(catalogs.limitedFive.concat(name));
@@ -1082,7 +1141,6 @@
         [name].concat(config.up4).forEach(function (item) { elementMap[item] = DEFAULT_ELEMENTS[item]; });
         saveData();
         renderState();
-        syncPredictionState();
         populateSettings(catalogs);
         showToast("已切换至" + name + "祈愿，保底与统计已继承");
       }
@@ -1227,9 +1285,9 @@
         return suffix;
       }
 
-      function renderEmpty() {
+      function renderEmpty(stageId) {
         var stage =
-          id("result-stage");
+          id(stageId || "result-stage");
 
         stage.replaceChildren();
 
@@ -1272,9 +1330,9 @@
         stage.append(empty);
       }
 
-      function renderResults(results) {
+      function renderResults(results, stageId) {
         var stage =
-          id("result-stage");
+          id(stageId || "result-stage");
 
         stage.replaceChildren();
 
@@ -1429,991 +1487,181 @@
         stage.append(grid);
       }
 
-      function predictionNumber(
-        inputId,
-        minimum,
-        maximum
-      ) {
-        return clampInteger(
-          id(inputId).value,
-          minimum,
-          maximum
-        );
-      }
+      // ---- Chronicled Wish (集录祈愿) ----------------------------------------
 
-      function getPredictionSettings() {
+      function chronicledBanner() {
         return {
-          fivePity: predictionNumber(
-            "prediction-five-pity",
-            0,
-            89
-          ),
-
-          fourPity: predictionNumber(
-            "prediction-four-pity",
-            0,
-            99
-          ),
-
-          guaranteed5:
-            id("prediction-guarantee").value ===
-            "big",
-
-          guaranteed4:
-            id("prediction-four-guarantee")
-              .value === "big",
-
-          radianceLosses: predictionNumber(
-            "prediction-radiance",
-            0,
-            3
-          ),
-
-          fates: predictionNumber(
-            "prediction-fates",
-            0,
-            1000000
-          ),
-
-          primogems: predictionNumber(
-            "prediction-primos",
-            0,
-            160000000
-          ),
-
-          starglitter: predictionNumber(
-            "prediction-glitter",
-            0,
-            1000000
-          ),
-
-          stardust: predictionNumber(
-            "prediction-dust",
-            0,
-            1000000
-          ),
-
-          dustQuota: predictionNumber(
-            "prediction-dust-quota",
-            0,
-            5
-          ),
-
-          runs: predictionNumber(
-            "prediction-runs",
-            1,
-            1000000
-          ),
-
-          recycleProfile:
-            id(
-              "prediction-recycle-profile"
-            ).value
+          fiveCharacters: CHRONICLED_BANNER.fiveCharacters,
+          fiveWeapons: CHRONICLED_BANNER.fiveWeapons,
+          fourCharacters: CHRONICLED_BANNER.fourCharacters,
+          fourWeapons: CHRONICLED_BANNER.fourWeapons,
+          threeWeapons: config.threeWeapons.length
+            ? config.threeWeapons
+            : DEFAULT_CONFIG.threeWeapons
         };
       }
 
-      function calculateInitialBudget(
-        settings
-      ) {
-        var primoPulls = Math.floor(
-          settings.primogems / 160
+      function populateChronicledTargets() {
+        var select = id("chron-target");
+
+        id("chron-target-type").value =
+          chronicled.targetType;
+
+        select.replaceChildren();
+
+        chronicledTargetPool(
+          CHRONICLED_BANNER,
+          chronicled.targetType
+        ).forEach(function (name) {
+          var option = document.createElement("option");
+
+          option.value = name;
+          option.textContent = name;
+          select.append(option);
+        });
+
+        select.value = chronicled.targetName;
+      }
+
+      function renderChronicledState() {
+        var state = chronicled;
+
+        id("chron-banner-name").textContent =
+          "「" + CHRONICLED_BANNER.title + "」";
+
+        setItemArt(
+          id("chron-target-art"),
+          ITEM_IMAGES[state.targetName],
+          state.targetType === "角色" ? "✦" : "⌁",
+          false
         );
 
-        var glitterPulls = Math.floor(
-          settings.starglitter / 5
+        id("chron-target-note").textContent =
+          "更换定轨目标会清零命定值，不影响保底水位。定轨只限制五星，四星不受影响。";
+
+        id("chron-five-pity").replaceChildren(
+          document.createTextNode(String(state.fivePity)),
+          createCounterSuffix("/ 90")
         );
 
-        var dustPulls = Math.min(
-          settings.dustQuota,
-          Math.floor(
-            settings.stardust / 75
-          )
+        id("chron-five-progress").value = state.fivePity;
+
+        var fourDisplay = Math.min(state.fourPity, 10);
+
+        id("chron-four-pity").replaceChildren(
+          document.createTextNode(String(fourDisplay)),
+          createCounterSuffix("/ 10")
         );
 
-        return {
-          total:
-            settings.fates +
-            primoPulls +
-            glitterPulls +
-            dustPulls,
+        id("chron-four-progress").value = fourDisplay;
 
-          fatePulls: settings.fates,
-          primoPulls: primoPulls,
-          glitterPulls: glitterPulls,
-          dustPulls: dustPulls,
-          starglitter:
-            settings.starglitter -
-            glitterPulls * 5,
-          stardust:
-            settings.stardust -
-            dustPulls * 75,
-          dustQuota:
-            settings.dustQuota -
-            dustPulls
-        };
-      }
+        var fate = id("chron-fate");
 
-      function updatePredictionBudget() {
-        var settings =
-          getPredictionSettings();
+        fate.textContent = state.fate + " / 1";
+        fate.classList.toggle("gold", state.fate >= 1);
 
-        var budget =
-          calculateInitialBudget(settings);
+        id("chron-fate-detail").textContent =
+          state.fate >= 1
+            ? "下一个五星必定是「" + state.targetName + "」"
+            : "下一个五星 50% 为「" + state.targetName + "」";
 
-        id("prediction-base-pulls").textContent =
-          budget.total + " 抽";
+        id("chron-total").textContent = state.total + " 抽";
 
-        id("prediction-equation").textContent =
-          settings.fates +
-          " 缘 + " +
-          budget.primoPulls +
-          " 原石兑换 + " +
-          budget.glitterPulls +
-          " 星辉兑换 + " +
-          budget.dustPulls +
-          " 星尘兑换";
-      }
+        id("chron-counts").textContent =
+          "五星 " + state.totalFive + " · 四星 " + state.totalFour;
 
-      function syncPredictionState() {
-        id("prediction-five-pity").value =
-          wishState.fivePity;
+        id("chron-cycle").textContent = state.targetCyclePulls + " 抽";
 
-        id("prediction-four-pity").value =
-          wishState.fourPity;
-
-        id("prediction-guarantee").value =
-          wishState.guaranteed5
-            ? "big"
-            : "small";
-
-        id("prediction-radiance").value =
-          String(wishState.radianceLosses);
-
-        id("prediction-four-guarantee").value =
-          wishState.guaranteed4
-            ? "big"
-            : "small";
-
-        updatePredictionBudget();
-      }
-
-      function createPredictionRandom() {
-        var seed = (
-          Date.now() ^
-          Math.floor(Math.random() * 4294967296)
-        ) >>> 0;
-
-        if (
-          window.crypto &&
-          window.crypto.getRandomValues
-        ) {
-          var seedData =
-            new Uint32Array(1);
-
-          window.crypto.getRandomValues(
-            seedData
-          );
-
-          seed ^= seedData[0];
-        }
-
-        return function () {
-          seed =
-            (seed + 0x6D2B79F5) >>> 0;
-
-          var value = seed;
-
-          value = Math.imul(
-            value ^ value >>> 15,
-            value | 1
-          );
-
-          value ^=
-            value + Math.imul(
-              value ^ value >>> 7,
-              value | 61
-            );
-
-          return (
-            (value ^ value >>> 14) >>> 0
-          ) / 4294967296;
-        };
-      }
-
-      function createPredictionStore(count) {
-        return {
-          count: count,
-          success: new Uint8Array(count),
-          upAt: new Uint16Array(count),
-          pulls: new Uint16Array(count),
-          recycled: new Uint16Array(count),
-          fiveCount: new Uint8Array(count),
-          offBannerFive:
-            new Uint8Array(count)
-        };
-      }
-
-      function storePredictionResult(
-        store,
-        index,
-        result
-      ) {
-        store.success[index] =
-          result.success ? 1 : 0;
-
-        store.upAt[index] = result.upAt;
-        store.pulls[index] = result.pulls;
-        store.recycled[index] =
-          result.recycled;
-
-        store.fiveCount[index] =
-          result.fiveCount;
-
-        store.offBannerFive[index] =
-          result.offBannerFive;
-      }
-
-      function histogramMedian(
-        histogram,
-        count
-      ) {
-        if (!count) {
-          return 0;
-        }
-
-        var lowerTarget =
-          Math.floor((count + 1) / 2);
-
-        var upperTarget =
-          Math.floor(count / 2) + 1;
-
-        var cumulative = 0;
-        var lower = 0;
-        var upper = 0;
-
-        for (
-          var value = 1;
-          value < histogram.length;
-          value += 1
-        ) {
-          cumulative += histogram[value];
-
-          if (
-            !lower &&
-            cumulative >= lowerTarget
-          ) {
-            lower = value;
-          }
-
-          if (cumulative >= upperTarget) {
-            upper = value;
-            break;
-          }
-        }
-
-        return (lower + upper) / 2;
-      }
-
-      function formatDistributionRate(
-        count,
-        total
-      ) {
-        if (!count || !total) {
-          return "0%";
-        }
-
-        var rate = count / total * 100;
-
-        if (rate < .001) {
-          return "<0.001%";
-        }
-
-        if (rate < 1) {
-          return rate.toFixed(3) + "%";
-        }
-
-        if (rate < 10) {
-          return rate.toFixed(2) + "%";
-        }
-
-        return rate.toFixed(1) + "%";
-      }
-
-      function renderPredictionDistribution(
-        histogram,
-        total
-      ) {
-        var chart =
-          id("prediction-histogram");
-
-        var binSize = clampInteger(
-          id("prediction-bin-size").value,
-          5,
-          20
-        );
-
-        var successCount = 0;
-        var lastSuccessPull = 0;
-
-        for (
-          var pull = 1;
-          pull < histogram.length;
-          pull += 1
-        ) {
-          if (histogram[pull]) {
-            successCount += histogram[pull];
-            lastSuccessPull = pull;
-          }
-        }
-
-        var failureCount =
-          Math.max(0, total - successCount);
-
-        id(
-          "prediction-distribution-success"
-        ).textContent =
-          "成功出金 " +
-          successCount.toLocaleString("zh-CN") +
-          " 轮 · " +
-          formatDistributionRate(
-            successCount,
-            total
-          );
-
-        id(
-          "prediction-distribution-failure"
-        ).textContent =
-          "资源耗尽未出金 " +
-          failureCount.toLocaleString("zh-CN") +
-          " 轮 · " +
-          formatDistributionRate(
-            failureCount,
-            total
-          );
-
-        chart.replaceChildren();
-        chart.classList.toggle(
-          "is-empty",
-          !successCount
-        );
-
-        if (!successCount) {
-          var empty =
-            document.createElement("div");
-
-          empty.className = "histogram-empty";
-          empty.textContent =
-            "本次模拟没有任何轮次获得当期 UP 五星，因此暂无可绘制的出金区间。";
-
-          chart.append(empty);
-
-          id(
-            "prediction-distribution-scale"
-          ).textContent = "暂无成功样本";
-
-          return;
-        }
-
-        var binCount = Math.ceil(
-          lastSuccessPull / binSize
-        );
-
-        var bins =
-          new Uint32Array(binCount);
-
-        for (
-          var value = 1;
-          value <= lastSuccessPull;
-          value += 1
-        ) {
-          bins[
-            Math.floor((value - 1) / binSize)
-          ] += histogram[value];
-        }
-
-        var maximum = 0;
-
-        for (
-          var binIndex = 0;
-          binIndex < bins.length;
-          binIndex += 1
-        ) {
-          maximum = Math.max(
-            maximum,
-            bins[binIndex]
-          );
-        }
-
-        id(
-          "prediction-distribution-scale"
-        ).textContent =
-          "最高柱：" +
-          maximum.toLocaleString("zh-CN") +
-          " 轮";
-
-        for (
-          var index = 0;
-          index < bins.length;
-          index += 1
-        ) {
-          var count = bins[index];
-          var start = index * binSize + 1;
-          var end = (index + 1) * binSize;
-          var rateText =
-            formatDistributionRate(
-              count,
-              total
-            );
-
-          var column =
-            document.createElement("div");
-
-          column.className =
-            "histogram-column";
-          column.setAttribute(
-            "role",
-            "listitem"
-          );
-          column.tabIndex = 0;
-          column.setAttribute(
-            "aria-label",
-            "第 " +
-            start +
-            " 至 " +
-            end +
-            " 抽获得 UP：" +
-            count +
-            " 轮，占全部模拟的 " +
-            rateText
-          );
-
-          var stat =
-            document.createElement("div");
-
-          stat.className = "histogram-stat";
-
-          var countLabel =
-            document.createElement("strong");
-
-          countLabel.textContent =
-            count.toLocaleString("zh-CN") +
-            " 次";
-
-          var rateLabel =
-            document.createElement("small");
-
-          rateLabel.textContent = rateText;
-          stat.append(countLabel, rateLabel);
-
-          var track =
-            document.createElement("div");
-
-          track.className = "histogram-track";
-
-          var bar =
-            document.createElement("div");
-
-          bar.className = "histogram-bar";
-          bar.style.height = count
-            ? Math.max(
-                2,
-                count / maximum * 100
-              ) + "%"
-            : "0";
-
-          track.append(bar);
-
-          var range =
-            document.createElement("span");
-
-          range.className = "histogram-range";
-          range.textContent =
-            start + "–" + end + " 抽";
-
-          column.append(stat, track, range);
-          chart.append(column);
-        }
-      }
-
-      function renderPrediction(
-        store,
-        stats,
-        budget,
-        settings
-      ) {
-        var median = histogramMedian(
-          stats.histogram,
-          stats.successCount
-        );
-
-        id("prediction-success-rate").textContent =
-          (
-            Math.round(
-              stats.successCount /
-              store.count * 1000
-            ) / 10
-          ) + "%";
-
-        id("prediction-average").textContent =
-          stats.successCount
-            ? (
-                Math.round(
-                  stats.successPullTotal /
-                  stats.successCount * 10
-                ) / 10
-              ) + " 抽"
+        id("chron-last").textContent =
+          state.lastTargetPulls
+            ? "第 " + state.lastTargetPulls + " 抽"
             : "—";
 
-        id("prediction-median").textContent =
-          stats.successCount
-            ? median + " 抽"
-            : "—";
+        id("chron-average-target").textContent =
+          formatAverage(state.targetPullsSum, state.targetCount);
 
-        id(
-          "prediction-recycled-average"
-        ).textContent =
-          (
-            Math.round(
-              stats.recycledTotal /
-              store.count * 10
-            ) / 10
-          ) + " 抽";
+        id("chron-target-detail").textContent =
+          "已获得 " + state.targetCount + " 个定轨目标";
 
-        lastPredictionResults = store;
-        lastPredictionHistogram =
-          stats.histogram;
+        id("chron-average-five").textContent =
+          formatAverage(state.fivePitySum, state.totalFive);
 
-        renderPredictionDistribution(
-          lastPredictionHistogram,
-          store.count
-        );
-
-        lastPredictionContext = {
-          budget: clone(budget),
-          settings: clone(settings),
-          upFive: config.up5,
-          generatedAt:
-            new Date().toISOString()
-        };
-
-        id("prediction-export-note").textContent =
-          "本次共完成 " +
-          store.count +
-          " 轮模拟。页面仅保留汇总，完整逐轮结果可下载 CSV。";
-
-        id("prediction-placeholder").hidden = true;
-        id("prediction-output").hidden = false;
-
-        id("prediction-equation").textContent =
-          budget.total +
-          " 抽初始预算；逐轮消耗与回收明细可下载 CSV";
+        id("chron-five-detail").textContent =
+          "命中 " + state.targetCount + " · 偏离 " + state.offTargetCount;
       }
 
-      function csvValue(value) {
-        if (
-          value === null ||
-          value === undefined
-        ) {
-          value = "";
-        }
-
-        return (
-          "\"" +
-          String(value).replace(
-            /\"/g,
-            "\"\""
-          ) +
-          "\""
-        );
-      }
-
-      function recycleProfileName(value) {
-        if (value === "conservative") {
-          return "保守：四星、五星均不计星辉";
-        }
-
-        if (value === "mature") {
-          return "高命：四星角色5、武器2，歪五星10";
-        }
-
-        return "常规：每个四星按2星辉，五星不计";
-      }
-
-      function downloadPredictionCsv() {
-        if (
-          !lastPredictionResults ||
-          !lastPredictionResults.count ||
-          !lastPredictionContext
-        ) {
-          showToast(
-            "请先完成一次出金预测"
-          );
-
+      function makeChronicledWishes(count) {
+        if (pulling) {
           return;
         }
 
-        var downloadButton =
-          id("prediction-download");
+        pulling = true;
+        setWishButtonsDisabled(true);
 
-        downloadButton.disabled = true;
-        downloadButton.textContent =
-          "正在生成 CSV…";
+        var banner = chronicledBanner();
+        var batch = [];
 
-        var store = lastPredictionResults;
-        var context = lastPredictionContext;
-        var settings = context.settings;
+        for (var index = 0; index < count; index += 1) {
+          var item = chronicledPull(chronicled, banner, randomUnit);
 
-        var header = [
-          "轮次",
-          "目标UP五星",
-          "是否获得UP",
-          "第几抽获得UP",
-          "实际消耗抽数",
-          "回收增加抽数",
-          "本轮五星数量",
-          "歪五星数量",
-          "初始可用抽数",
-          "起始五星水位",
-          "起始四星水位",
-          "下一五星状态",
-          "下一四星状态",
-          "明光连续歪次数",
-          "纠缠之缘",
-          "原石",
-          "初始星辉",
-          "初始星尘",
-          "本月剩余星尘兑换",
-          "星辉返还估算",
-          "模拟生成时间"
-        ];
-
-        var parts = [
-          "\ufeff" +
-          header.map(csvValue).join(",") +
-          "\r\n"
-        ];
-
-        var index = 0;
-
-        function finishCsv() {
-          try {
-            var blob = new Blob(
-              parts,
-              {
-                type:
-                  "text/csv;charset=utf-8"
-              }
-            );
-
-            var objectUrl =
-              URL.createObjectURL(blob);
-
-            var link =
-              document.createElement("a");
-
-            link.href = objectUrl;
-            link.download =
-              "UP五星预测明细_" +
-              context.generatedAt
-                .replace(/[:.]/g, "-") +
-              ".csv";
-
-            document.body.append(link);
-            link.click();
-            link.remove();
-
-            window.setTimeout(
-              function () {
-                URL.revokeObjectURL(
-                  objectUrl
-                );
-              },
-              1000
-            );
-
-            showToast(
-              "CSV 已生成，共 " +
-              store.count +
-              " 条明细"
-            );
-          } catch (error) {
-            showToast(
-              "CSV 生成失败，请减少模拟次数后重试"
-            );
-          }
-
-          parts = null;
-          downloadButton.disabled = false;
-          downloadButton.textContent =
-            "下载详细结果 CSV";
+          chronicledRecord(chronicled, item);
+          batch.push(item);
         }
 
-        function buildCsvChunk() {
-          var chunk = [];
-          var started =
-            window.performance &&
-            window.performance.now
-              ? window.performance.now()
-              : Date.now();
-
-          while (index < store.count) {
-            var success =
-              store.success[index] === 1;
-
-            chunk.push(
-              [
-                index + 1,
-                context.upFive,
-                success ? "是" : "否",
-                success
-                  ? store.upAt[index]
-                  : "",
-                store.pulls[index],
-                store.recycled[index],
-                store.fiveCount[index],
-                store.offBannerFive[index],
-                context.budget.total,
-                settings.fivePity,
-                settings.fourPity,
-                settings.guaranteed5
-                  ? "大保底"
-                  : "小保底",
-                settings.guaranteed4
-                  ? "大保底"
-                  : "小保底",
-                settings.radianceLosses,
-                settings.fates,
-                settings.primogems,
-                settings.starglitter,
-                settings.stardust,
-                settings.dustQuota,
-                recycleProfileName(
-                  settings.recycleProfile
-                ),
-                context.generatedAt
-              ]
-                .map(csvValue)
-                .join(",")
-            );
-
-            index += 1;
-
-            var now =
-              window.performance &&
-              window.performance.now
-                ? window.performance.now()
-                : Date.now();
-
-            if (
-              chunk.length >= 1000 ||
-              now - started >= 12
-            ) {
-              break;
-            }
-          }
-
-          parts.push(
-            chunk.join("\r\n") + "\r\n"
-          );
-
-          downloadButton.textContent =
-            "生成 CSV " +
-            Math.floor(
-              index / store.count * 100
-            ) +
-            "%";
-
-          if (index < store.count) {
-            window.setTimeout(
-              buildCsvChunk,
-              0
-            );
-          } else {
-            finishCsv();
-          }
-        }
-
-        window.setTimeout(buildCsvChunk, 0);
-      }
-
-      function runPrediction() {
-        if (predictionRunning) {
-          return;
-        }
-
-        var settings =
-          getPredictionSettings();
-
-        var budget =
-          calculateInitialBudget(settings);
-
-        if (!budget.total) {
-          showToast(
-            "当前资源不足 1 抽，请先填写纠缠之缘、原石、星辉或星尘"
-          );
-
-          return;
-        }
-
-        var runButton =
-          id("prediction-run");
-
-        var progress =
-          id("prediction-run-progress");
-
-        var status =
-          id("prediction-run-status");
-
-        var downloadButton =
-          id("prediction-download");
-
-        predictionRunning = true;
-        runButton.disabled = true;
-        downloadButton.disabled = true;
-        runButton.textContent = "模拟中 0%";
-        progress.hidden = false;
-        progress.value = 0;
-        status.textContent =
-          "正在分批计算，期间页面仍可正常响应";
-
-        var store = createPredictionStore(
-          settings.runs
-        );
-
-        var stats = {
-          successCount: 0,
-          successPullTotal: 0,
-          recycledTotal: 0,
-          histogram: new Uint32Array(5001)
-        };
-
-        var random = createPredictionRandom();
-        var index = 0;
-        var lastPercent = -1;
-
-        function finishPrediction() {
-          renderPrediction(
-            store,
-            stats,
-            budget,
-            settings
-          );
-
-          predictionRunning = false;
-          runButton.disabled = false;
-          downloadButton.disabled = false;
-          runButton.textContent =
-            "重新独立模拟";
-          progress.value = 100;
-          status.textContent =
-            "已完成 " +
-            settings.runs +
-            " 轮独立模拟";
-
-          window.setTimeout(
-            function () {
-              if (!predictionRunning) {
-                progress.hidden = true;
-              }
-            },
-            800
-          );
-        }
-
-        function processPredictionChunk() {
-          try {
-            var started =
-              window.performance &&
-              window.performance.now
-                ? window.performance.now()
-                : Date.now();
-
-            var processed = 0;
-
-            while (index < settings.runs) {
-              var result =
-                simulatePredictionRun(
-                  settings,
-                  budget,
-                  random
-                );
-
-              storePredictionResult(
-                store,
-                index,
-                result
-              );
-
-              stats.recycledTotal +=
-                result.recycled;
-
-              if (result.success) {
-                stats.successCount += 1;
-                stats.successPullTotal +=
-                  result.upAt;
-
-                stats.histogram[
-                  result.upAt
-                ] += 1;
-              }
-
-              index += 1;
-              processed += 1;
-
-              var now =
-                window.performance &&
-                window.performance.now
-                  ? window.performance.now()
-                  : Date.now();
-
-              if (
-                processed >= 1200 ||
-                (
-                  processed >= 40 &&
-                  now - started >= 12
-                )
-              ) {
-                break;
-              }
-            }
-
-            var percent = Math.floor(
-              index / settings.runs * 100
-            );
-
-            if (percent !== lastPercent) {
-              lastPercent = percent;
-              progress.value = percent;
-              runButton.textContent =
-                "模拟中 " + percent + "%";
-            }
-
-            if (index < settings.runs) {
-              window.setTimeout(
-                processPredictionChunk,
-                0
-              );
-            } else {
-              finishPrediction();
-            }
-          } catch (error) {
-            predictionRunning = false;
-            runButton.disabled = false;
-            downloadButton.disabled = false;
-            runButton.textContent =
-              "重新独立模拟";
-            progress.hidden = true;
-            status.textContent = "";
-            showToast(
-              "模拟未能完成，请降低轮数后重试"
-            );
-          }
-        }
+        renderResults(batch, "chron-result-stage");
+        renderChronicledState();
+        saveData();
 
         window.setTimeout(
-          processPredictionChunk,
-          0
+          function () {
+            pulling = false;
+            setWishButtonsDisabled(false);
+          },
+          count === 10 ? 720 : 420
         );
+      }
+
+      function changeChronicledTarget(name, type) {
+        if (pulling) {
+          populateChronicledTargets();
+          return;
+        }
+
+        var hadFate = chronicled.fate > 0;
+        var changed =
+          chronicled.targetName !== name ||
+          chronicled.targetType !== type;
+
+        chronicledSetTarget(chronicled, name, type);
+        populateChronicledTargets();
+        renderChronicledState();
+        saveData();
+
+        if (changed) {
+          showToast(
+            hadFate
+              ? "已更换定轨目标，命定值已清零"
+              : "已更换定轨目标"
+          );
+        }
+      }
+
+      function resetChronicled() {
+        if (
+          !window.confirm(
+            "确认清空集录祈愿的保底、定轨、命定值与统计？角色活动祈愿不受影响。"
+          )
+        ) {
+          return;
+        }
+
+        chronicled = clone(DEFAULT_CHRONICLED);
+
+        saveData();
+        populateChronicledTargets();
+        renderChronicledState();
+        renderEmpty("chron-result-stage");
+        showToast("集录祈愿记录已重置");
       }
 
       function populateSelect(
@@ -3177,7 +2425,6 @@
 
         saveData();
         renderState();
-        syncPredictionState();
         populateSettings(catalogs);
         closeModal("settings-modal");
         showToast("卡池与祈愿状态已保存");
@@ -3221,14 +2468,19 @@
       }
 
       function switchMainView(viewName) {
-        var showPrediction =
-          viewName === "prediction";
+        var showChronicled =
+          viewName === "chronicled";
 
         id("wish-view").hidden =
-          showPrediction;
+          showChronicled;
 
-        id("prediction-view").hidden =
-          !showPrediction;
+        id("chronicled-view").hidden =
+          !showChronicled;
+
+        // The featured roster belongs to the character event wish only.
+        document.querySelector(
+          ".featured-roster"
+        ).hidden = showChronicled;
 
         Array.prototype.forEach.call(
           document.querySelectorAll(
@@ -3245,10 +2497,6 @@
             );
           }
         );
-
-        if (showPrediction) {
-          syncPredictionState();
-        }
 
         window.scrollTo(0, 0);
       }
@@ -3286,7 +2534,6 @@
 
         saveData();
         renderState();
-        syncPredictionState();
         renderEmpty();
         closeModal("settings-modal");
         showToast("祈愿记录已重置");
@@ -3371,44 +2618,50 @@
             resetUpPool
           );
 
-        id("prediction-run")
+        id("chron-single")
           .addEventListener(
             "click",
-            runPrediction
-          );
-
-        id("prediction-download")
-          .addEventListener(
-            "click",
-            downloadPredictionCsv
-          );
-
-        id("prediction-bin-size")
-          .addEventListener(
-            "change",
             function () {
-              if (
-                lastPredictionHistogram &&
-                lastPredictionResults
-              ) {
-                renderPredictionDistribution(
-                  lastPredictionHistogram,
-                  lastPredictionResults.count
-                );
-              }
+              makeChronicledWishes(1);
             }
           );
 
-        id("prediction-view")
+        id("chron-ten")
           .addEventListener(
-            "input",
-            updatePredictionBudget
+            "click",
+            function () {
+              makeChronicledWishes(10);
+            }
           );
 
-        id("prediction-view")
+        id("chron-target-type")
           .addEventListener(
             "change",
-            updatePredictionBudget
+            function () {
+              var type = id("chron-target-type").value === "武器" ? "武器" : "角色";
+
+              changeChronicledTarget(
+                chronicledTargetPool(CHRONICLED_BANNER, type)[0],
+                type
+              );
+            }
+          );
+
+        id("chron-target")
+          .addEventListener(
+            "change",
+            function () {
+              changeChronicledTarget(
+                id("chron-target").value,
+                chronicled.targetType
+              );
+            }
+          );
+
+        id("chron-reset")
+          .addEventListener(
+            "click",
+            resetChronicled
           );
 
         id("catalog-manager-category")
@@ -3484,10 +2737,9 @@
               );
 
             var resultCards =
-              id("result-stage")
-                .querySelectorAll(
-                  ".result-card"
-                );
+              document.querySelectorAll(
+                ".result-stage .result-card"
+              );
 
             Array.prototype.forEach.call(
               resultCards,
@@ -3592,19 +2844,6 @@
         }
         updateSettingsOrientation();
         mobileSettings.addEventListener('change', updateSettingsOrientation);
-        bindTabs('[data-planning-mode]', function (selected, focus) {
-          var mode = selected.dataset.planningMode;
-          document.querySelectorAll('[data-planning-mode]').forEach(function (tab) {
-            var active = tab === selected;
-            tab.setAttribute('aria-selected', String(active));
-            tab.tabIndex = active ? 0 : -1;
-            id(tab.getAttribute('aria-controls')).hidden = !active;
-          });
-          document.querySelectorAll('[data-single-only]').forEach(function (field) { field.hidden = mode !== 'single'; });
-          document.querySelector('.planning-state-grid').classList.toggle('multi-state', mode === 'multi');
-          if (focus) selected.focus();
-        });
-        id('planning-sync').addEventListener('click', function () { syncPredictionState(); showToast('已使用当前祈愿的保底状态'); });
         // Keep keyboard focus within the settings dialog while it is open.
         id('settings-modal').addEventListener('keydown', function (event) {
           if (event.key !== 'Tab') return;
@@ -3621,54 +2860,8 @@
 
       setupExtensions();
       function setupExtensions() {
-        var plannerWorker = null;
-        function stopPlanner(message) {
-          if (plannerWorker) plannerWorker.terminate();
-          plannerWorker = null;
-          id('planner-start').disabled = false;
-          id('planner-cancel').disabled = true;
-          id('planner-cancel').hidden = true;
-          id('planner-placeholder').hidden = !id('planner-result').hidden;
-          id('planner-progress').hidden = true;
-          id('planner-status').textContent = message;
-        }
-        id('planner-cancel').addEventListener('click', function () { stopPlanner('已取消本次计算，可以调整参数重新开始。'); });
-        id('planner-start').addEventListener('click', function () {
-          var copiesInput = id('planner-copies'), budgetInput = id('planner-budget');
-          if (!copiesInput.reportValidity() || !budgetInput.reportValidity()) return;
-          var copies = Number(copiesInput.value), budget = Number(budgetInput.value), runs = Number(id('planner-runs').value);
-          if (!Number.isInteger(copies) || copies < 1 || copies > 14 || !Number.isInteger(budget) || budget < 0 || budget > 10000) { showToast('请填写有效的整数目标与预算'); return; }
-          id('planner-result').hidden = true;
-          id('planner-placeholder').hidden = true;
-          try { plannerWorker = new Worker(new URL('./planner-worker.js', new URL('js/app.js', document.baseURI))); }
-          catch (e) { stopPlanner('浏览器无法启动后台计算，请通过在线站点访问。'); return; }
-          id('planner-start').disabled = true;
-          id('planner-cancel').disabled = false;
-          id('planner-cancel').hidden = false;
-          id('planner-progress').hidden = false;
-          id('planner-progress').value = 0;
-          id('planner-status').textContent = '正在后台计算，页面可以继续使用…';
-          plannerWorker.onerror = function () { stopPlanner('计算未能完成，请刷新页面后重试。'); };
-          var settingsSnapshot = getPredictionSettings();
-          plannerWorker.onmessage = function (event) {
-            var result = event.data;
-            if (result.error) { stopPlanner('计算参数无效，请调整后重试。'); return; }
-            if (!result.done) { id('planner-progress').value = result.progress; return; }
-            var cards = document.createElement('div'); cards.className = 'prediction-summary planner-summary';
-            [['预算内成功率', (result.rate * 100).toFixed(2) + '%', '预算 ' + budget + ' 抽'], ['50% 所需预算', result.q50 + ' 抽', result.q50 * 160 + ' 原石等值'], ['90% 所需预算', result.q90 + ' 抽', result.q90 * 160 + ' 原石等值'], ['95% 所需预算', result.q95 + ' 抽', result.q95 * 160 + ' 原石等值']].forEach(function (entry) {
-              var card = document.createElement('article'); var label = document.createElement('span'); label.textContent = entry[0];
-              var value = document.createElement('strong'); value.textContent = entry[1]; var detail = document.createElement('small'); detail.textContent = entry[2];
-              card.append(label, value, detail); cards.append(card);
-            });
-            var note = document.createElement('p'); note.className = 'planning-result-detail';
-            note.textContent = '初始五星垫数 ' + settingsSnapshot.fivePity + '，' + (settingsSnapshot.guaranteed5 ? '大保底' : '小保底') + '，连续歪 ' + settingsSnapshot.radianceLosses + ' 次。目标：额外 ' + copies + ' 个 UP。平均需要 ' + result.mean.toFixed(1) + ' 抽；当前预算距 90% 档位还差 ' + Math.max(0, result.q90 - budget) + ' 抽。成功率约有 ±' + (result.margin * 100).toFixed(2) + ' 个百分点的 95% 抽样误差，未包含概率模型本身的误差。';
-            id('planner-result').replaceChildren(cards, note); id('planner-result').hidden = false;
-            stopPlanner('已完成 ' + runs.toLocaleString() + ' 次独立模拟。修改输入后需重新计算。');
-          };
-          plannerWorker.postMessage({ copies: copies, budget: budget, runs: runs, settings: settingsSnapshot });
-        });
         id('backup-export').addEventListener('click', function () {
-          downloadSave({ format: 'teyvat-wish-save', version: 1, exportedAt: new Date().toISOString(), data: { config: config, state: wishState, catalogs: catalogs, elements: elementMap } });
+          downloadSave({ format: 'teyvat-wish-save', version: 1, exportedAt: new Date().toISOString(), data: { config: config, state: wishState, chronicled: chronicled, catalogs: catalogs, elements: elementMap } });
           id('backup-status').textContent = '已导出存档。请保留此文件，用于跨域名或跨设备恢复。';
         });
         id('backup-import').addEventListener('change', async function (event) {
@@ -3681,6 +2874,10 @@
             if (!saved || !saved.state || !saved.config || !saved.catalogs || typeof saved.state !== 'object' || typeof saved.config !== 'object') throw new Error('文件缺少祈愿状态、配置或自定义列表');
             var numericKeys = Object.keys(DEFAULT_STATE).filter(function (key) { return typeof DEFAULT_STATE[key] === 'number'; });
             numericKeys.forEach(function (key) { if (saved.state[key] !== undefined && (typeof saved.state[key] !== 'number' || !Number.isFinite(saved.state[key]) || saved.state[key] < 0)) throw new Error('存档含无效数值'); });
+            if (saved.chronicled !== undefined) {
+              if (!saved.chronicled || typeof saved.chronicled !== 'object') throw new Error('集录祈愿存档无效');
+              Object.keys(DEFAULT_CHRONICLED).filter(function (key) { return typeof DEFAULT_CHRONICLED[key] === 'number'; }).forEach(function (key) { if (saved.chronicled[key] !== undefined && (typeof saved.chronicled[key] !== 'number' || !Number.isFinite(saved.chronicled[key]) || saved.chronicled[key] < 0)) throw new Error('集录祈愿存档含无效数值'); });
+            }
             if (!confirm('导入会覆盖当前保底、累计统计和配置。建议先导出当前存档。确定导入？')) return;
             var previous = localStorage.getItem(STORAGE_KEY);
             if (previous) localStorage.setItem(STORAGE_KEY + '-before-import', previous);
@@ -3705,5 +2902,8 @@
       id('settings-modal').addEventListener('click', function () { window.setTimeout(updateSelectionPreviews, 0); });
       renderState();
       renderEmpty();
+      populateChronicledTargets();
+      renderChronicledState();
+      renderEmpty("chron-result-stage");
     }());
   

@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#eaf7f7">
-  <meta name="description" content="原神角色活动祈愿模拟器与资源规划工具，支持大小保底、捕获明光、资源回收、多轮出金预测和祈愿统计。">
+  <meta name="description" content="原神角色活动祈愿与集录祈愿模拟器，支持大小保底、捕获明光、集录定轨与命定值、保底继承和祈愿统计。">
   <title>原神祈愿模拟器 · 独立版</title>
 
-  <link rel="stylesheet" href="./css/style.css?v=20261102-banners">
+  <link rel="stylesheet" href="./css/style.css?v=6e496e534447">
 </head>
 
 <body>
@@ -163,16 +163,16 @@
         data-main-view="wish"
         aria-selected="true"
       >
-        常规祈愿模拟
+        角色活动祈愿
       </button>
 
       <button
         class="mode-tab"
         type="button"
-        data-main-view="prediction"
+        data-main-view="chronicled"
         aria-selected="false"
       >
-        资源规划与出金预测
+        集录祈愿
       </button>
     </nav>
 
@@ -416,350 +416,62 @@
     </div>
 
     <section
-      id="prediction-view"
-      class="main-view prediction-page"
+      id="chronicled-view"
+      class="main-view chronicled-page"
       hidden
     >
-      <div class="prediction-shell">
-        <header class="prediction-page-head">
-          <div>
-            <span>资源规划</span>
-            <h2>资源规划与出金预测</h2>
+      <section class="hero">
+        <div class="eyebrow"><span></span>集录祈愿<span></span></div>
+        <p id="chron-banner-name" class="banner-name"></p>
+
+        <div class="chron-target" role="group" aria-label="集录定轨">
+          <div id="chron-target-art" class="item-icon chron-target-art" aria-hidden="true"></div>
+          <div class="chron-target-fields">
+            <label class="field"><span>定轨类别</span>
+              <select id="chron-target-type"><option value="角色">五星角色</option><option value="武器">五星武器</option></select>
+            </label>
+            <label class="field"><span>定轨目标</span>
+              <select id="chron-target"></select>
+            </label>
           </div>
-
-          <p>
-            从一次相遇到命座目标，选择适合你的规划方式。
-          </p>
-        </header>
-
-        <section class="planning-state" aria-labelledby="planning-state-title">
-          <div class="planning-state-head"><div><h3 id="planning-state-title">起始祈愿状态</h3><p>两个模式共用此处设置；切换模式无需重复填写。</p></div><button id="planning-sync" class="secondary-button" type="button">使用当前祈愿状态</button></div>
-          <div class="planning-state-grid">
-              <label class="field">
-                <span>五星垫抽数</span>
-                <input
-                  id="prediction-five-pity"
-                  type="number"
-                  min="0"
-                  max="89"
-                  step="1"
-                  value="0"
-                  inputmode="numeric"
-                >
-              </label>
-
-              <label class="field" data-single-only>
-                <span>四星垫抽数</span>
-                <input
-                  id="prediction-four-pity"
-                  type="number"
-                  min="0"
-                  max="99"
-                  step="1"
-                  value="0"
-                  inputmode="numeric"
-                >
-              </label>
-
-              <label class="field">
-                <span>下一五星状态</span>
-                <select id="prediction-guarantee">
-                  <option value="small">小保底</option>
-                  <option value="big">大保底</option>
-                </select>
-              </label>
-
-              <label class="field">
-                <span>小保底连续歪</span>
-                <select id="prediction-radiance">
-                  <option value="0">0 次</option>
-                  <option value="1">1 次</option>
-                  <option value="2">2 次</option>
-                  <option value="3">3 次</option>
-                </select>
-              </label>
-
-              <label class="field" data-single-only>
-                <span>下一四星状态</span>
-                <select id="prediction-four-guarantee">
-                  <option value="small">小保底</option>
-                  <option value="big">大保底</option>
-                </select>
-              </label>
-
-          </div>
-        </section>
-        <div class="planning-tabs" role="tablist" aria-label="选择规划方式">
-          <button id="planning-tab-single" role="tab" aria-selected="true" aria-controls="planning-single" tabindex="0" data-planning-mode="single" type="button"><span>单个 UP</span><small>资源回收与出金预测</small></button>
-          <button id="planning-tab-multi" role="tab" aria-selected="false" aria-controls="planning-multi" tabindex="-1" data-planning-mode="multi" type="button"><span>多个 UP</span><small>命座目标与所需预算</small></button>
+          <p id="chron-target-note" class="banner-switch-note"></p>
         </div>
-        <section id="planning-single" class="planning-mode" role="tabpanel" aria-labelledby="planning-tab-single">
-        <div class="prediction-body">
-          <div class="prediction-controls">
-            <div class="prediction-form-grid">
-              <label class="field">
-                <span>纠缠之缘</span>
-                <input
-                  id="prediction-fates"
-                  type="number"
-                  min="0"
-                  max="1000000"
-                  step="1"
-                  value="0"
-                  inputmode="numeric"
-                >
-              </label>
 
-              <label class="field">
-                <span>原石</span>
-                <input
-                  id="prediction-primos"
-                  type="number"
-                  min="0"
-                  max="160000000"
-                  step="1"
-                  value="0"
-                  inputmode="numeric"
-                >
-              </label>
-
-              <label class="field">
-                <span>无主的星辉</span>
-                <input
-                  id="prediction-glitter"
-                  type="number"
-                  min="0"
-                  max="1000000"
-                  step="1"
-                  value="0"
-                  inputmode="numeric"
-                >
-              </label>
-
-              <label class="field">
-                <span>无主的星尘</span>
-                <input
-                  id="prediction-dust"
-                  type="number"
-                  min="0"
-                  max="1000000"
-                  step="1"
-                  value="0"
-                  inputmode="numeric"
-                >
-              </label>
-
-              <label class="field">
-                <span>本月剩余星尘兑换</span>
-                <input
-                  id="prediction-dust-quota"
-                  type="number"
-                  min="0"
-                  max="5"
-                  step="1"
-                  value="5"
-                  inputmode="numeric"
-                >
-              </label>
-
-              <label class="field">
-                <span>独立模拟次数(建议设置100000)</span>
-                <input
-                  id="prediction-runs"
-                  type="number"
-                  min="1"
-                  max="1000000"
-                  step="1"
-                  value="100000"
-                  inputmode="numeric"
-                >
-              </label>
-
-              <label class="field full-span">
-                <span>
-                  星辉返还估算
-                  <small>按账号角色持有情况选择</small>
-                </span>
-
-                <select id="prediction-recycle-profile">
-                  <option value="normal">
-                    常规：每个四星按 2 星辉，五星不计
-                  </option>
-                  <option value="conservative">
-                    保守：四星、五星均不计星辉
-                  </option>
-                  <option value="mature">
-                    高命：四星角色 5、武器 2，歪五星 10
-                  </option>
-                </select>
-              </label>
-            </div>
-
-            <div class="resource-total">
-              <span>当前可立即使用</span>
-              <strong id="prediction-base-pulls">0 抽</strong>
-              <small id="prediction-equation"></small>
-            </div>
-
-            <p class="prediction-assumption">
-              模拟会把三星武器返还的 15 星尘、四五星返还的星辉继续兑换纠缠之缘。
-              星辉按 5:1 且不限量；星尘按 75:1，并受你填写的本月剩余兑换上限约束。
-            </p>
-
-            <button
-              id="prediction-run"
-              class="prediction-run"
-              type="button"
-            >
-              开始独立模拟
-            </button>
-
-            <progress
-              id="prediction-run-progress"
-              class="prediction-run-progress"
-              max="100"
-              value="0"
-              hidden
-            ></progress>
-
-            <p
-              id="prediction-run-status"
-              class="prediction-run-status"
-              aria-live="polite"
-            ></p>
-          </div>
-
-          <div class="prediction-results">
-            <div
-              id="prediction-placeholder"
-              class="prediction-placeholder"
-            >
-              填写资源与当前垫抽状态后开始模拟。<br>
-              每一轮都会从相同初始状态独立运行，直到获得当期 UP 五星或资源用尽。
-            </div>
-
-            <div id="prediction-output" hidden>
-              <div class="prediction-summary">
-                <article>
-                  <span>成功概率</span>
-                  <strong id="prediction-success-rate"></strong>
-                </article>
-
-                <article>
-                  <span>成功轮次平均出 UP</span>
-                  <strong id="prediction-average"></strong>
-                </article>
-
-                <article>
-                  <span>中位数</span>
-                  <strong id="prediction-median"></strong>
-                </article>
-
-                <article>
-                  <span>平均回收抽数</span>
-                  <strong id="prediction-recycled-average"></strong>
-                </article>
-              </div>
-
-              <section
-                class="prediction-distribution"
-                aria-labelledby="prediction-distribution-title"
-              >
-                <div class="distribution-head">
-                  <div>
-                    <span>频率分布</span>
-                    <h3 id="prediction-distribution-title">
-                      UP 五星到手抽数
-                    </h3>
-                    <p>
-                      每根柱表示该抽数区间内获得当期 UP 的轮次；百分比以全部模拟轮次为分母。
-                    </p>
-                  </div>
-
-                  <label class="distribution-bin-size">
-                    <span>抽数区间</span>
-                    <select id="prediction-bin-size">
-                      <option value="5">每 5 抽</option>
-                      <option value="10" selected>每 10 抽</option>
-                      <option value="20">每 20 抽</option>
-                    </select>
-                  </label>
-                </div>
-
-                <div class="distribution-overview">
-                  <span
-                    id="prediction-distribution-success"
-                    class="distribution-chip"
-                  ></span>
-
-                  <span
-                    id="prediction-distribution-failure"
-                    class="distribution-chip failure"
-                  ></span>
-
-                  <span
-                    id="prediction-distribution-scale"
-                    class="distribution-scale"
-                  ></span>
-                </div>
-
-                <div
-                  class="histogram-scroll"
-                  tabindex="0"
-                  aria-label="出金抽数频率分布图，可横向滚动查看全部区间"
-                >
-                  <div
-                    id="prediction-histogram"
-                    class="prediction-histogram"
-                    role="list"
-                  ></div>
-                </div>
-              </section>
-
-              <div class="prediction-actions">
-                <p id="prediction-export-note">
-                  完整模拟明细不会在页面中展开，可按需下载 CSV 查看。
-                </p>
-
-                <button
-                  id="prediction-download"
-                  class="prediction-download"
-                  type="button"
-                >
-                  下载详细结果 CSV
-                </button>
-              </div>
-            </div>
+        <div class="stats-panel">
+          <div class="stats-head"><div class="stats-title"><b>统计</b><small>CHRONICLED WISH RECORD</small></div></div>
+          <div class="stats-grid" aria-label="集录祈愿统计与当前保底状态">
+            <div class="pity-item"><span class="pity-label">五星水位</span><b id="chron-five-pity" class="pity-value"></b><progress id="chron-five-progress" max="90" value="0"></progress></div>
+            <div class="pity-item"><span class="pity-label">四星水位</span><b id="chron-four-pity" class="pity-value"></b><progress id="chron-four-progress" max="10" value="0"></progress></div>
+            <div class="pity-item"><span class="pity-label">命定值</span><b id="chron-fate" class="pity-value"></b><small id="chron-fate-detail" class="pity-detail"></small></div>
+            <div class="pity-item"><span class="pity-label">累计祈愿</span><b id="chron-total" class="pity-value"></b><small id="chron-counts" class="pity-detail"></small></div>
+            <div class="pity-item"><span class="pity-label">本轮追定轨</span><b id="chron-cycle" class="pity-value"></b><small class="pity-detail">从上次获得定轨目标后累计</small></div>
+            <div class="pity-item"><span class="pity-label">上次定轨</span><b id="chron-last" class="pity-value"></b><small class="pity-detail">本轮累计第几抽获得</small></div>
+            <div class="pity-item"><span class="pity-label">平均出定轨</span><b id="chron-average-target" class="pity-value"></b><small id="chron-target-detail" class="pity-detail"></small></div>
+            <div class="pity-item"><span class="pity-label">平均出金水位</span><b id="chron-average-five" class="pity-value"></b><small id="chron-five-detail" class="pity-detail"></small></div>
           </div>
         </div>
-        </section>
-        <section id="planning-multi" class="planning-mode" role="tabpanel" aria-labelledby="planning-tab-multi" hidden>
-          <div class="prediction-body multi-planning-body">
-            <div class="prediction-controls">
-              <div class="planning-mode-intro"><h3>多目标与预算规划</h3><p>设定额外需要的 UP 数量，计算预算内成功率，以及不同把握对应的抽数。</p></div>
-              <div class="prediction-form-grid">
-                <label class="field full-span"><span>额外需要的 UP 份数</span><input id="planner-copies" type="number" min="1" max="14" value="1" step="1" inputmode="numeric"><small class="field-hint">一个 UP 填 1；从未持有到满命填 7。</small></label>
-                <label class="field"><span>可用预算（抽）</span><input id="planner-budget" type="number" min="0" max="10000" value="180" step="1" inputmode="numeric"></label>
-                <label class="field"><span>独立模拟次数</span><select id="planner-runs"><option value="20000">20,000 次</option><option value="100000">100,000 次</option></select></label>
-              </div>
-              <p class="prediction-assumption">适用于角色命座或依次获取不同角色，同类角色活动池的保底连续继承。本模式不计星辉、星尘回收及未来收入。</p>
-              <button id="planner-start" class="prediction-run" type="button">计算成功率与所需预算</button>
-              <button id="planner-cancel" class="secondary-button planner-cancel" type="button" disabled hidden>取消本次计算</button>
-              <progress id="planner-progress" class="prediction-run-progress" max="100" value="0" hidden aria-label="多目标模拟进度"></progress>
-              <p id="planner-status" class="prediction-run-status" role="status" aria-live="polite"></p>
-            </div>
-            <div class="prediction-results">
-              <div id="planner-placeholder" class="prediction-placeholder"><span class="planning-placeholder-mark" aria-hidden="true">✦</span><h3>为下一段旅程留足预算</h3><p>填写目标与预算后开始计算。<br>结果将展示成功率、预算档位和所需补充的抽数。</p></div>
-              <div id="planner-result" hidden aria-live="polite"></div>
-              <p class="planning-result-note">结果为随机模拟估计，不能预测真实账号；概率模型沿用本工具的机制说明。</p>
-            </div>
-          </div>
-        </section>
-      </div>
+      </section>
 
-      <p class="tiny-footer">
-        非官方概率模拟工具 · 数据仅保存在当前浏览器
-      </p>
+      <section id="chron-result-stage" class="result-stage" aria-live="polite" aria-label="本轮集录祈愿结果"></section>
+
+      <section class="wish-controls" aria-label="集录祈愿操作">
+        <button id="chron-single" class="wish-button" type="button"><strong>祈愿 1 次</strong><small>纠缠之缘 × 1</small></button>
+        <button id="chron-ten" class="wish-button ten" type="button"><strong>祈愿 10 次</strong><small>纠缠之缘 × 10</small></button>
+      </section>
+
+      <details class="chron-rules">
+        <summary>集录祈愿机制说明</summary>
+        <ul>
+          <li><b>五星</b>：基础出率 0.6%，74 抽起每抽 +6%，90 抽必出，含保底综合出率约 1.6%。</li>
+          <li><b>定轨</b>：必须在当期五星角色或五星武器中选一个目标，只会获得同类别的五星。</li>
+          <li><b>命定值</b>：为 0 时 50% 命中目标，否则得到同类其他五星并获得 1 点命定值；命定值满 1 点后，下一个五星必定是目标。获得目标、更换或取消定轨都会清零命定值，不影响保底水位。</li>
+          <li><b>四星</b>：基础出率 5.1%（角色、武器各 2.55%），10 抽必出四星或以上，含保底综合出率约 13%。四星从本期四星清单随机抽取，没有四星 UP 和大小保底，不受定轨影响，也不增加命定值。</li>
+          <li><b>跨期</b>：五星、四星水位在不同期次之间继承；命定值不继承，换期后清零。</li>
+        </ul>
+      </details>
+      <button id="chron-reset" class="rules-link chron-reset" type="button">重置集录祈愿记录<span>→</span></button>
+
+      <p class="tiny-footer">非官方概率模拟工具 · 数据仅保存在当前浏览器</p>
     </section>
 
   </main>
@@ -863,7 +575,7 @@
               当前祈愿状态
             </b>
             <small>
-              可从指定垫数和保底状态继续常规祈愿；保存后会同步到“资源规划与出金预测”。
+              可从指定垫数和保底状态继续常规祈愿；集录祈愿使用独立的保底与统计，不受此处影响。
             </small>
           </div>
 
@@ -1224,9 +936,9 @@
         </article>
 
         <article>
-          <b>资源与出金预测</b>
+          <b>集录祈愿</b>
           <p>
-            通过顶部菜单进入后，选择“单个 UP”评估现有资源与回收，或选择“多个 UP”计算命座等目标的成功率与预算。两个模式共用顶部的起始祈愿状态，切换无需重复填写。五星垫抽可对应提瓦特小助手的“角色”栏；四星垫抽是角色池距最近四星角色或武器的抽数。填写资源与模拟轮数后运行，页面会同时显示汇总和出金抽数频率分布，可切换每 5、10 或 20 抽为一个区间；完整逐轮结果仍可下载 CSV。
+            通过顶部菜单进入。先选择定轨类别和目标，再祈愿 1 次或 10 次。集录祈愿的保底、定轨、命定值和统计与角色活动祈愿相互独立。当期奖池名单写在 <code>data/catalog.js</code> 的 <code>CHRONICLED_BANNER</code> 中。
           </p>
         </article>
 
@@ -1322,14 +1034,6 @@
         </p>
 
         <p>
-          <b>资源回收</b>
-          资源预测按 160 原石或 5 星辉兑换 1 个纠缠之缘；
-          三星武器返还 15 星尘，星尘兑换按每个 75、当月最多 5 个计算。
-          因角色持有与命座状态会改变星辉返还，预测面板提供保守、常规和高命三档；
-          页面只显示汇总，完整逐轮结果可导出为 CSV。
-        </p>
-
-        <p>
           <b>手气评估</b>
           综合平均五星水位、UP 命中率和四星水位生成 0–100 分娱乐评级；
           新增统计只记录本版本之后的祈愿，样本越多，评级越稳定。
@@ -1363,10 +1067,10 @@
     hidden
   ></div>
 
-  <script defer src="./data/images.js?v=654fada0a558"></script>
-<script defer src="./data/catalog.js?v=20261120-banners"></script>
-<script defer src="./js/engine.js"></script>
-<script defer src="./js/app.js?v=20261102-banners"></script>
+  <script defer src="./data/images.js?v=d1e42b397b81"></script>
+<script defer src="./data/catalog.js?v=3074d03a1558"></script>
+<script defer src="./js/engine.js?v=785b8fa3d880"></script>
+<script defer src="./js/app.js?v=975855fc5c6f"></script>
 </body>
 </html>
 

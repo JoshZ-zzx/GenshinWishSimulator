@@ -25,250 +25,153 @@
         return .051;
       }
 
-      function predictionFiveOutcome(
-        state,
-        random
-      ) {
-        var isUp = true;
+      // Chronicled Wish (集录祈愿). Rules: independent pity counters, a player-chosen
+      // target (character or weapon) and a one-point fate value that resets on every
+      // target change or target hit. The 5-star pity carries across periods, fate does not.
 
-        if (state.guaranteed5) {
-          state.guaranteed5 = false;
-        } else if (
-          state.radianceLosses >= 3
-        ) {
-          state.radianceLosses = 0;
-        } else if (random() < .5) {
-          state.radianceLosses = 0;
-        } else {
-          var captureRate =
-            state.radianceLosses >= 2
-              ? .5
-              : .06;
-
-          if (
-            random() < captureRate
-          ) {
-            state.radianceLosses = 0;
-          } else {
-            isUp = false;
-            state.guaranteed5 = true;
-            state.radianceLosses =
-              Math.min(
-                3,
-                state.radianceLosses + 1
-              );
-          }
-        }
-
-        state.fivePity = 0;
-        state.fourPity += 1;
-
-        return isUp ? 5 : -5;
-      }
-
-      function predictionFourOutcome(
-        state,
-        random
-      ) {
-        var isWeapon = false;
-
-        if (
-          state.guaranteed4 ||
-          random() < .5
-        ) {
-          state.guaranteed4 = false;
-        } else {
-          state.guaranteed4 = true;
-
-          if (random() >= .5) {
-            isWeapon = true;
-          }
-        }
-
-        state.fivePity += 1;
-        state.fourPity = 0;
-
-        return isWeapon ? -4 : 4;
-      }
-
-      function predictionPull(
-        state,
-        random
-      ) {
-        var nextFivePity =
-          state.fivePity + 1;
-
-        var nextFourPity =
-          state.fourPity + 1;
-
-        var fiveProbability =
-          fiveRate(nextFivePity);
-
-        var fourProbability =
-          fourRate(nextFourPity);
-
+      function rollRarity(nextFivePity, nextFourPity, random) {
+        var five = fiveRate(nextFivePity);
+        var four = Math.min(fourRate(nextFourPity), 1 - five);
         var roll = random();
 
-        if (roll < fiveProbability) {
-          return predictionFiveOutcome(
-            state,
-            random
-          );
+        if (roll < five) {
+          return 5;
         }
 
-        var effectiveFourProbability =
-          Math.min(
-            fourProbability,
-            1 - fiveProbability
-          );
-
-        if (
-          roll <
-          fiveProbability +
-          effectiveFourProbability
-        ) {
-          return predictionFourOutcome(
-            state,
-            random
-          );
+        if (roll < five + four) {
+          return 4;
         }
-
-        state.fivePity += 1;
-        state.fourPity += 1;
 
         return 3;
       }
 
-      function glitterReturn(
-        outcome,
-        profile
-      ) {
-        if (profile === "conservative") {
-          return 0;
-        }
-
-        if (Math.abs(outcome) === 4) {
-          if (
-            profile === "mature" &&
-            outcome === 4
-          ) {
-            return 5;
-          }
-
-          return 2;
-        }
-
-        if (
-          profile === "mature" &&
-          outcome === -5
-        ) {
-          return 10;
-        }
-
-        return 0;
+      function pickFrom(list, random) {
+        return list[Math.floor(random() * list.length)];
       }
 
-      function simulatePredictionRun(
-        settings,
-        budget,
-        random
-      ) {
-        var state = {
-          fivePity: settings.fivePity,
-          fourPity: settings.fourPity,
-          guaranteed5:
-            settings.guaranteed5,
-          guaranteed4:
-            settings.guaranteed4,
-          radianceLosses:
-            settings.radianceLosses
-        };
+      function chronicledTargetPool(banner, type) {
+        return type === "武器"
+          ? banner.fiveWeapons
+          : banner.fiveCharacters;
+      }
 
-        var remaining = budget.total;
-        var starglitter =
-          budget.starglitter;
+      function chronicledFiveOutcome(state, banner, random) {
+        var pool = chronicledTargetPool(banner, state.targetType);
 
-        var stardust = budget.stardust;
-        var dustQuota = budget.dustQuota;
-        var pulls = 0;
-        var recycled = 0;
-        var fiveCount = 0;
-        var offBannerFive = 0;
+        var others = pool.filter(function (name) {
+          return name !== state.targetName;
+        });
 
-        while (
-          remaining > 0 &&
-          pulls < 5000
-        ) {
-          remaining -= 1;
-          pulls += 1;
+        var hit = true;
+        var mechanism;
 
-          var outcome =
-            predictionPull(
-              state,
-              random
-            );
-
-          if (Math.abs(outcome) === 5) {
-            fiveCount += 1;
-
-            if (outcome === 5) {
-              return {
-                success: true,
-                upAt: pulls,
-                pulls: pulls,
-                recycled: recycled,
-                fiveCount: fiveCount,
-                offBannerFive:
-                  offBannerFive
-              };
-            }
-
-            offBannerFive += 1;
-          }
-
-          if (outcome === 3) {
-            stardust += 15;
-          } else {
-            starglitter +=
-              glitterReturn(
-                outcome,
-                settings.recycleProfile
-              );
-          }
-
-          var glitterPulls =
-            Math.floor(
-              starglitter / 5
-            );
-
-          if (glitterPulls) {
-            starglitter -=
-              glitterPulls * 5;
-
-            remaining += glitterPulls;
-            recycled += glitterPulls;
-          }
-
-          var dustPulls = Math.min(
-            dustQuota,
-            Math.floor(stardust / 75)
-          );
-
-          if (dustPulls) {
-            stardust -= dustPulls * 75;
-            dustQuota -= dustPulls;
-            remaining += dustPulls;
-            recycled += dustPulls;
-          }
+        if (state.fate >= 1) {
+          mechanism = "命定值已满：必定获得定轨目标";
+        } else if (!others.length || random() < .5) {
+          mechanism = "命定值为 0：50% 命中定轨目标";
+        } else {
+          hit = false;
+          mechanism = "未命中定轨：获得同类其他五星，命定值 +1";
         }
+
+        state.fate = hit ? 0 : 1;
 
         return {
-          success: false,
-          upAt: 0,
-          pulls: pulls,
-          recycled: recycled,
-          fiveCount: fiveCount,
-          offBannerFive: offBannerFive
+          rarity: 5,
+          name: hit ? state.targetName : pickFrom(others, random),
+          type: state.targetType,
+          isTarget: hit,
+          mechanism: mechanism
         };
       }
 
+      function chronicledPull(state, banner, random) {
+        var nextFive = state.fivePity + 1;
+        var nextFour = state.fourPity + 1;
+        var rarity = rollRarity(nextFive, nextFour, random);
+        var item;
+
+        if (rarity === 5) {
+          item = chronicledFiveOutcome(state, banner, random);
+
+          item.pity = nextFive;
+          item.mechanism =
+            (nextFive >= 90
+              ? "五星硬保底 · "
+              : nextFive >= 74
+                ? "五星软保底 · "
+                : "") + item.mechanism;
+
+          state.fivePity = 0;
+          state.fourPity += 1;
+        } else if (rarity === 4) {
+          var isCharacter = random() < .5;
+
+          item = {
+            rarity: 4,
+            type: isCharacter ? "角色" : "武器",
+            name: pickFrom(
+              isCharacter
+                ? banner.fourCharacters
+                : banner.fourWeapons,
+              random
+            ),
+            pity: nextFour,
+            mechanism:
+              (nextFour >= 10
+                ? "四星保底补发 · "
+                : nextFour === 9
+                  ? "四星软保底 · "
+                  : "") + "不受定轨影响，从本期四星清单随机"
+          };
+
+          state.fivePity += 1;
+          state.fourPity = 0;
+        } else {
+          item = {
+            rarity: 3,
+            type: "武器",
+            name: pickFrom(banner.threeWeapons, random),
+            pity: nextFive,
+            mechanism: "常规祈愿"
+          };
+
+          state.fivePity += 1;
+          state.fourPity += 1;
+        }
+
+        return item;
+      }
+
+      function chronicledRecord(state, item) {
+        state.total += 1;
+        state.targetCyclePulls += 1;
+
+        if (item.rarity === 5) {
+          state.totalFive += 1;
+          state.fivePitySum += item.pity;
+
+          if (item.isTarget) {
+            state.targetCount += 1;
+            state.lastTargetPulls = state.targetCyclePulls;
+            state.targetPullsSum += state.targetCyclePulls;
+            state.targetCyclePulls = 0;
+          } else {
+            state.offTargetCount += 1;
+          }
+        } else if (item.rarity === 4) {
+          state.totalFour += 1;
+          state.fourPitySum += item.pity;
+        } else {
+          state.totalThree += 1;
+        }
+      }
+
+      // Changing the target clears fate; pity counters are untouched.
+      function chronicledSetTarget(state, name, type) {
+        if (state.targetName !== name || state.targetType !== type) {
+          state.targetName = name;
+          state.targetType = type;
+          state.fate = 0;
+        }
+      }

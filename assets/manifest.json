@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-02",
+  "generatedAt": "2026-11-28",
   "note": "Non-official fan simulator. Game images and character designs belong to their respective rights holders. Source URLs record provenance, not a grant of license. Images resized and encoded to WebP for this site.",
   "assets": [
     {
@@ -2935,6 +2935,29 @@
       "encoding": "SVG image containing a self-contained WebP raster; no external references"
     },
     {
+      "name": "乘浪的回旋",
+      "urls": [
+        "https://enka.network/ui/UI_EquipIcon_Catalyst_Umpakati.png",
+        "https://gi.yatta.moe/assets/UI/UI_EquipIcon_Catalyst_Umpakati.png"
+      ],
+      "type": "weapons",
+      "path": "assets/weapons/UI_EquipIcon_Catalyst_Umpakati.svg",
+      "source": "https://enka.network/ui/UI_EquipIcon_Catalyst_Umpakati.png",
+      "originalSize": [
+        256,
+        256
+      ],
+      "size": [
+        192,
+        192
+      ],
+      "bytes": 13122,
+      "sha256": "812fc6a7baef8c2f08314b0723a575872313eebcc5ac8bfc656449edbd47b48f",
+      "embeddedWebpBytes": 9722,
+      "embeddedWebpSha256": "689a4debbc86bde19aaf1fba631042badfe94faa6f737229b642acb368384726",
+      "encoding": "SVG image containing a self-contained WebP raster; no external references"
+    },
+    {
       "name": "以理服人",
       "urls": [
         "https://enka.network/ui/UI_EquipIcon_Claymore_Reasoning.png",
@@ -2955,6 +2978,29 @@
       "sha256": "cfdaec386af42e2a472823d13bc2dc9b7ea3f57398ac911dc67c779b0d2d310a",
       "embeddedWebpBytes": 8028,
       "embeddedWebpSha256": "05960224205cbf075f74c2b079f1136b4bb82b0c032b5585ec1481eae8132e5b",
+      "encoding": "SVG image containing a self-contained WebP raster; no external references"
+    },
+    {
+      "name": "冲浪时光",
+      "urls": [
+        "https://enka.network/ui/UI_EquipIcon_Catalyst_MechaPufferfish.png",
+        "https://gi.yatta.moe/assets/UI/UI_EquipIcon_Catalyst_MechaPufferfish.png"
+      ],
+      "type": "weapons",
+      "path": "assets/weapons/UI_EquipIcon_Catalyst_MechaPufferfish.svg",
+      "source": "https://enka.network/ui/UI_EquipIcon_Catalyst_MechaPufferfish.png",
+      "originalSize": [
+        256,
+        256
+      ],
+      "size": [
+        192,
+        192
+      ],
+      "bytes": 14674,
+      "sha256": "144f4547e41d63c9baed7b7ff194b21ed758e5e7fc98f042e776f45e829b8b9d",
+      "embeddedWebpBytes": 10886,
+      "embeddedWebpSha256": "e08d42bdae4bb40e64c5ff3fdc01c9df0e413c03e5ebb8d6851742075938568c",
       "encoding": "SVG image containing a self-contained WebP raster; no external references"
     },
     {
@@ -3027,6 +3073,52 @@
       "encoding": "SVG image containing a self-contained WebP raster; no external references"
     },
     {
+      "name": "山王长牙",
+      "urls": [
+        "https://enka.network/ui/UI_EquipIcon_Claymore_EmeraldSword.png",
+        "https://gi.yatta.moe/assets/UI/UI_EquipIcon_Claymore_EmeraldSword.png"
+      ],
+      "type": "weapons",
+      "path": "assets/weapons/UI_EquipIcon_Claymore_EmeraldSword.svg",
+      "source": "https://enka.network/ui/UI_EquipIcon_Claymore_EmeraldSword.png",
+      "originalSize": [
+        256,
+        256
+      ],
+      "size": [
+        192,
+        192
+      ],
+      "bytes": 11398,
+      "sha256": "99afd5711a16e73892541edb06f4c1fc7f8b86e48e717be348f13e1cf9f65f2b",
+      "embeddedWebpBytes": 8430,
+      "embeddedWebpSha256": "2db9ad8561ed7f32095bf0d5aa306aab84da9d4d1044d1d380cbe7c5e83cee89",
+      "encoding": "SVG image containing a self-contained WebP raster; no external references"
+    },
+    {
+      "name": "岩峰巡歌",
+      "urls": [
+        "https://enka.network/ui/UI_EquipIcon_Sword_XochitlsTube.png",
+        "https://gi.yatta.moe/assets/UI/UI_EquipIcon_Sword_XochitlsTube.png"
+      ],
+      "type": "weapons",
+      "path": "assets/weapons/UI_EquipIcon_Sword_XochitlsTube.svg",
+      "source": "https://enka.network/ui/UI_EquipIcon_Sword_XochitlsTube.png",
+      "originalSize": [
+        256,
+        256
+      ],
+      "size": [
+        192,
+        192
+      ],
+      "bytes": 13782,
+      "sha256": "2064fa7509e727bb119d288a360d3e38ebf00cd983bb42cd0fdaa38b40ee960f",
+      "embeddedWebpBytes": 10218,
+      "embeddedWebpSha256": "7d45cd3dfabe410acac3373d71b4751e4d72b6c1fb3908221f46a72e29086879",
+      "encoding": "SVG image containing a self-contained WebP raster; no external references"
+    },
+    {
       "name": "弓藏",
       "urls": [
         "https://enka.network/ui/UI_EquipIcon_Bow_Recluse.png",
@@ -3050,6 +3142,29 @@
       "encoding": "SVG image containing a self-contained WebP raster; no external references"
     },
     {
+      "name": "弥坚骨",
+      "urls": [
+        "https://enka.network/ui/UI_EquipIcon_Sword_Umpakati.png",
+        "https://gi.yatta.moe/assets/UI/UI_EquipIcon_Sword_Umpakati.png"
+      ],
+      "type": "weapons",
+      "path": "assets/weapons/UI_EquipIcon_Sword_Umpakati.svg",
+      "source": "https://enka.network/ui/UI_EquipIcon_Sword_Umpakati.png",
+      "originalSize": [
+        256,
+        256
+      ],
+      "size": [
+        192,
+        192
+      ],
+      "bytes": 8866,
+      "sha256": "f8f874f92bccb5c0f0fc07b691d7de0b1ec9b5b60f603a065720a61766cfb8ea",
+      "embeddedWebpBytes": 6530,
+      "embeddedWebpSha256": "82b82c335ac8db6d772337467e5ad48d192a5d751f08ecd3c3f1786589dc5b8d",
+      "encoding": "SVG image containing a self-contained WebP raster; no external references"
+    },
+    {
       "name": "弹弓",
       "urls": [
         "https://upload-os-bbs.mihoyo.com/game_record/genshin/equip/UI_EquipIcon_Bow_Sling.png",
@@ -3070,6 +3185,29 @@
       "sha256": "0f3d99b98934f962566b090161a4211ccc7c8b7d771fbe7d4bbd479b9bba397c",
       "embeddedWebpBytes": 8348,
       "embeddedWebpSha256": "0813ac2b369cef82a747e8f90696a9f5ea6df0cf19c808bc38b9ab06619bb7d8",
+      "encoding": "SVG image containing a self-contained WebP raster; no external references"
+    },
+    {
+      "name": "星鹫赤羽",
+      "urls": [
+        "https://enka.network/ui/UI_EquipIcon_Bow_Qoyllorsnova.png",
+        "https://gi.yatta.moe/assets/UI/UI_EquipIcon_Bow_Qoyllorsnova.png"
+      ],
+      "type": "weapons",
+      "path": "assets/weapons/UI_EquipIcon_Bow_Qoyllorsnova.svg",
+      "source": "https://enka.network/ui/UI_EquipIcon_Bow_Qoyllorsnova.png",
+      "originalSize": [
+        256,
+        256
+      ],
+      "size": [
+        192,
+        192
+      ],
+      "bytes": 18510,
+      "sha256": "abe7bd33a3d1e20a3710206f2f59bdd97651eb40048c88c11ca235bd2e0f3ffe",
+      "embeddedWebpBytes": 13764,
+      "embeddedWebpSha256": "a01dc5b56aeb894601fc58ce4e8748111d3c109cb1673ae9c803a5daa2500b60",
       "encoding": "SVG image containing a self-contained WebP raster; no external references"
     },
     {
@@ -3139,6 +3277,52 @@
       "sha256": "c44aca20b7339b5928b9ccda9ce76d153b9a9fe36f322f149b866516b042ab7d",
       "embeddedWebpBytes": 7882,
       "embeddedWebpSha256": "7151fee5df6afcae47d07571c1916946c7a7f26843679fa828da0cd1c30316b8",
+      "encoding": "SVG image containing a self-contained WebP raster; no external references"
+    },
+    {
+      "name": "溢彩心念",
+      "urls": [
+        "https://enka.network/ui/UI_EquipIcon_Catalyst_VaresaTransformer.png",
+        "https://gi.yatta.moe/assets/UI/UI_EquipIcon_Catalyst_VaresaTransformer.png"
+      ],
+      "type": "weapons",
+      "path": "assets/weapons/UI_EquipIcon_Catalyst_VaresaTransformer.svg",
+      "source": "https://enka.network/ui/UI_EquipIcon_Catalyst_VaresaTransformer.png",
+      "originalSize": [
+        256,
+        256
+      ],
+      "size": [
+        192,
+        192
+      ],
+      "bytes": 16578,
+      "sha256": "15a8d3ab863a626cb6c8ff7bc75867cc915ff7abd994debcf965643acf369ad9",
+      "embeddedWebpBytes": 12314,
+      "embeddedWebpSha256": "883747e7642ac40d77c8b14acaa6ef4f216b3145cd0e0c6d3ed20c7d221d1822",
+      "encoding": "SVG image containing a self-contained WebP raster; no external references"
+    },
+    {
+      "name": "硕果钩",
+      "urls": [
+        "https://enka.network/ui/UI_EquipIcon_Claymore_Umpakati.png",
+        "https://gi.yatta.moe/assets/UI/UI_EquipIcon_Claymore_Umpakati.png"
+      ],
+      "type": "weapons",
+      "path": "assets/weapons/UI_EquipIcon_Claymore_Umpakati.svg",
+      "source": "https://enka.network/ui/UI_EquipIcon_Claymore_Umpakati.png",
+      "originalSize": [
+        256,
+        256
+      ],
+      "size": [
+        192,
+        192
+      ],
+      "bytes": 10166,
+      "sha256": "8e6829f05775603261342e598d5939017b1e04971ced524ce2b27a512a6bf9e6",
+      "embeddedWebpBytes": 7506,
+      "embeddedWebpSha256": "4786308755053c5eda3f5a0faed7c56607dc6ec2096aaf532c3125759c10601e",
       "encoding": "SVG image containing a self-contained WebP raster; no external references"
     },
     {
@@ -3300,6 +3484,29 @@
       "sha256": "77754dc67dc1cf003691f87e9d6a3039575ec1d9c4468674b49cb621c24dc8f5",
       "embeddedWebpBytes": 14312,
       "embeddedWebpSha256": "e1e6deaddaac181c01bc1cd1569799c72345201db1c939a72b6e9aec85eb42c5",
+      "encoding": "SVG image containing a self-contained WebP raster; no external references"
+    },
+    {
+      "name": "缀花之翎",
+      "urls": [
+        "https://enka.network/ui/UI_EquipIcon_Bow_Umpakati.png",
+        "https://gi.yatta.moe/assets/UI/UI_EquipIcon_Bow_Umpakati.png"
+      ],
+      "type": "weapons",
+      "path": "assets/weapons/UI_EquipIcon_Bow_Umpakati.svg",
+      "source": "https://enka.network/ui/UI_EquipIcon_Bow_Umpakati.png",
+      "originalSize": [
+        256,
+        256
+      ],
+      "size": [
+        192,
+        192
+      ],
+      "bytes": 18414,
+      "sha256": "35a38c1a643ac0fad10a0a38a16d3939e521f8d9444a136665b7c1add6135108",
+      "embeddedWebpBytes": 13692,
+      "embeddedWebpSha256": "c02f3796957d781f125bcb42d09401e158d8da1b1f360a6a59482027000f7788",
       "encoding": "SVG image containing a self-contained WebP raster; no external references"
     },
     {
@@ -3507,6 +3714,29 @@
       "sha256": "959dd65fa5425a70ae268a6742554e1ac0515250461412921d358472aeda2903",
       "embeddedWebpBytes": 8384,
       "embeddedWebpSha256": "621092de4aceefe5066388866219bc67f385b5dcc9244e480a5f47fa005d47bd",
+      "encoding": "SVG image containing a self-contained WebP raster; no external references"
+    },
+    {
+      "name": "镇山之钉",
+      "urls": [
+        "https://enka.network/ui/UI_EquipIcon_Pole_Umpakati.png",
+        "https://gi.yatta.moe/assets/UI/UI_EquipIcon_Pole_Umpakati.png"
+      ],
+      "type": "weapons",
+      "path": "assets/weapons/UI_EquipIcon_Pole_Umpakati.svg",
+      "source": "https://enka.network/ui/UI_EquipIcon_Pole_Umpakati.png",
+      "originalSize": [
+        256,
+        256
+      ],
+      "size": [
+        192,
+        192
+      ],
+      "bytes": 9742,
+      "sha256": "3f0d6443eb885f12a7ad7d4195e6ab5467a52ec28bf3840650e15da303ebd3ae",
+      "embeddedWebpBytes": 7188,
+      "embeddedWebpSha256": "fa536ecf62c7eea1faa8e461573cad2ae49601defb05b27646a05a4cdec9ab77",
       "encoding": "SVG image containing a self-contained WebP raster; no external references"
     },
     {

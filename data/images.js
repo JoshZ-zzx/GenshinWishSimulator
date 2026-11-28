@@ -354,8 +354,14 @@ var ITEM_IMAGES = {
   "鹿野院平藏": [
     "./assets/characters/UI_AvatarIcon_Heizo.svg?v=743d490fbd7f"
   ],
+  "乘浪的回旋": [
+    "./assets/weapons/UI_EquipIcon_Catalyst_Umpakati.svg?v=812fc6a7baef"
+  ],
   "以理服人": [
     "./assets/weapons/UI_EquipIcon_Claymore_Reasoning.svg?v=cfdaec386af4"
+  ],
+  "冲浪时光": [
+    "./assets/weapons/UI_EquipIcon_Catalyst_MechaPufferfish.svg?v=144f4547e41d"
   ],
   "冷刃": [
     "./assets/weapons/UI_EquipIcon_Sword_Steel.svg?v=06e0c511eff2"
@@ -366,11 +372,23 @@ var ITEM_IMAGES = {
   "匣里龙吟": [
     "./assets/weapons/UI_EquipIcon_Sword_Rockkiller.svg?v=8604eeb74dab"
   ],
+  "山王长牙": [
+    "./assets/weapons/UI_EquipIcon_Claymore_EmeraldSword.svg?v=99afd5711a16"
+  ],
+  "岩峰巡歌": [
+    "./assets/weapons/UI_EquipIcon_Sword_XochitlsTube.svg?v=2064fa7509e7"
+  ],
   "弓藏": [
     "./assets/weapons/UI_EquipIcon_Bow_Recluse.svg?v=7d91db09972b"
   ],
+  "弥坚骨": [
+    "./assets/weapons/UI_EquipIcon_Sword_Umpakati.svg?v=f8f874f92bcc"
+  ],
   "弹弓": [
     "./assets/weapons/UI_EquipIcon_Bow_Sling.svg?v=0f3d99b98934"
+  ],
+  "星鹫赤羽": [
+    "./assets/weapons/UI_EquipIcon_Bow_Qoyllorsnova.svg?v=abe7bd33a3d1"
   ],
   "昭心": [
     "./assets/weapons/UI_EquipIcon_Catalyst_Truelens.svg?v=4c6931eef3ff"
@@ -380,6 +398,12 @@ var ITEM_IMAGES = {
   ],
   "流浪乐章": [
     "./assets/weapons/UI_EquipIcon_Catalyst_Troupe.svg?v=c44aca20b733"
+  ],
+  "溢彩心念": [
+    "./assets/weapons/UI_EquipIcon_Catalyst_VaresaTransformer.svg?v=15a8d3ab863a"
+  ],
+  "硕果钩": [
+    "./assets/weapons/UI_EquipIcon_Claymore_Umpakati.svg?v=8e6829f05775"
   ],
   "神射手之誓": [
     "./assets/weapons/UI_EquipIcon_Bow_Arjuna.svg?v=55a6511ed924"
@@ -401,6 +425,9 @@ var ITEM_IMAGES = {
   ],
   "绝弦": [
     "./assets/weapons/UI_EquipIcon_Bow_Troupe.svg?v=77754dc67dc1"
+  ],
+  "缀花之翎": [
+    "./assets/weapons/UI_EquipIcon_Bow_Umpakati.svg?v=35a38c1a643a"
   ],
   "翡玉法球": [
     "./assets/weapons/UI_EquipIcon_Catalyst_Jade.svg?v=fad57b421f6a"
@@ -428,6 +455,9 @@ var ITEM_IMAGES = {
   ],
   "铁影阔剑": [
     "./assets/weapons/UI_EquipIcon_Claymore_Glaive.svg?v=959dd65fa542"
+  ],
+  "镇山之钉": [
+    "./assets/weapons/UI_EquipIcon_Pole_Umpakati.svg?v=3f0d6443eb88"
   ],
   "雨裁": [
     "./assets/weapons/UI_EquipIcon_Claymore_Perdue.svg?v=0774a08dccad"

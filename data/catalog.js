@@ -409,3 +409,41 @@
         upPullsSum: 0
       };
 
+      // Chronicled Wish preset. Update this block when a new period starts; changing
+      // `id` clears the fate value (fate does not carry over between periods) while
+      // the 5-star / 4-star pity counters are kept.
+      var CHRONICLED_BANNER = {
+        id: "natlan-1",
+        title: "那塔集录祈愿",
+        fiveCharacters: ["瓦雷莎", "恰斯卡", "希诺宁", "玛拉妮", "基尼奇"],
+        fiveWeapons: ["溢彩心念", "星鹫赤羽", "岩峰巡歌", "冲浪时光", "山王长牙"],
+        fourCharacters: ["伊法", "伊安珊", "欧洛伦", "卡齐娜"],
+        fourWeapons: [
+          "缀花之翎", "乘浪的回旋", "镇山之钉", "硕果钩", "弥坚骨",
+          "弓藏", "祭礼弓", "绝弦", "西风猎弓",
+          "昭心", "祭礼残章", "流浪乐章", "西风秘典",
+          "西风长枪", "匣里灭辰", "雨裁",
+          "祭礼大剑", "钟剑", "西风大剑", "匣里龙吟",
+          "祭礼剑", "笛剑", "西风剑"
+        ]
+      };
+
+      var DEFAULT_CHRONICLED = {
+        bannerId: CHRONICLED_BANNER.id,
+        targetName: CHRONICLED_BANNER.fiveCharacters[0],
+        targetType: "角色",
+        fate: 0,
+        fivePity: 0,
+        fourPity: 0,
+        total: 0,
+        totalFive: 0,
+        totalFour: 0,
+        totalThree: 0,
+        targetCount: 0,
+        offTargetCount: 0,
+        fivePitySum: 0,
+        fourPitySum: 0,
+        targetCyclePulls: 0,
+        lastTargetPulls: 0,
+        targetPullsSum: 0
+      };
