@@ -48,10 +48,12 @@ jobs:
           else
             python scripts/sync-assets.py
           fi
+      - name: 校验 WebP 及默认掉落物图片
+        run: node --test tests/assets.test.cjs
       - name: 提交图片和路径更新
         id: commit
         run: |
-          git add -- assets data/images.js index.html
+          git add -A -- assets data/images.js index.html
           if git diff --cached --quiet; then
             echo 'changed=false' >> "$GITHUB_OUTPUT"
             echo '图片及路径已是最新，无需提交或重新发布。' >> "$GITHUB_STEP_SUMMARY"

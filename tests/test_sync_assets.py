@@ -1,3 +1,4 @@
+import base64
 import importlib.util
 import io
 import json
@@ -81,11 +82,12 @@ class SyncTests(unittest.TestCase):
 
     def test_corrupted_cache_is_repaired(self):
         module.sync(self.root, fetch=lambda url: picture())
-        image = self.root / 'assets/characters/avatar.svg'
+        image = self.root / 'assets/characters/avatar.webp'
         image.write_text('corrupted')
         result = module.sync(self.root, fetch=lambda url: picture())
         self.assertEqual(result['downloaded'], 1)
-        self.assertTrue(image.read_text().startswith('<svg'))
+        with Image.open(image) as repaired:
+            self.assertEqual(repaired.format, 'WEBP')
 
     def test_fallback_source_and_forced_refresh(self):
         item = entry()
@@ -115,8 +117,25 @@ class SyncTests(unittest.TestCase):
         custom.write_text('user asset')
         self.sources([entry()])
         module.sync(self.root, fetch=lambda url: self.fail('unexpected fetch'))
-        self.assertFalse((self.root / 'assets/characters/other.svg').exists())
+        self.assertFalse((self.root / 'assets/characters/other.webp').exists())
         self.assertTrue(custom.exists())
+
+    def test_svg_migration_preserves_the_original_webp_bytes(self):
+        record, data = module.download(entry(), lambda url: picture((255, 0, 0, 0)))
+        legacy = self.root / 'assets/characters/avatar.svg'
+        legacy.parent.mkdir(parents=True)
+        svg = b'<svg><image href="data:image/webp;base64,' + base64.b64encode(data) + b'"/></svg>'
+        legacy.write_bytes(svg)
+        record.update(path='assets/characters/avatar.svg', sha256=module.digest(svg),
+                      embeddedWebpSha256=module.digest(data), embeddedWebpBytes=len(data), bytes=len(svg))
+        (self.root / 'assets/manifest.json').write_text(json.dumps({'assets': [record]}))
+
+        result = module.sync(self.root, fetch=lambda url: self.fail('unexpected download'))
+        self.assertEqual(result['migrated'], 1)
+        self.assertEqual((self.root / 'assets/characters/avatar.webp').read_bytes(), data)
+        self.assertFalse(legacy.exists())
+        result = module.sync(self.root, fetch=lambda url: self.fail('unexpected download'))
+        self.assertEqual(result['changedFiles'], 0)
 
     def test_duplicate_path_rejected_before_network(self):
         self.sources([entry(), entry('另一个名字')])

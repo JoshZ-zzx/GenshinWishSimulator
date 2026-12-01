@@ -1,37 +1,126 @@
-const {test} = require('node:test');
+const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
+const WishSession = require('../js/session.js');
+
+const app = fs.readFileSync(path.join(__dirname, '../js/app.js'), 'utf8');
+const catalog = fs.readFileSync(path.join(__dirname, '../data/catalog.js'), 'utf8');
+const banners = fs.readFileSync(path.join(__dirname, '../data/banners.js'), 'utf8');
+const storageKey = 'test-save';
+
 function harness() {
- const elements = new Map(); const storage = new Map(); const downloads = [];
- function id(key) { if (!elements.has(key)) elements.set(key,{value:'',addEventListener(type,fn){this[type]=fn;}}); return elements.get(key); }
- const c=vm.createContext({id, localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)}, confirm:()=>true, location:{reload(){c.reloaded=true;}}, downloadSave:value=>downloads.push(value), Date, JSON, Number, Error, STORAGE_KEY:'test-save'});
- vm.runInContext(fs.readFileSync(path.join(__dirname,'../data/catalog.js'),'utf8'),c);
- c.config=c.DEFAULT_CONFIG;c.wishState=c.DEFAULT_STATE;c.catalogs=c.DEFAULT_CATALOGS;c.elementMap=c.DEFAULT_ELEMENTS;
- const app=fs.readFileSync(path.join(__dirname,'../js/app.js'),'utf8');
- vm.runInContext(app.slice(app.indexOf('      function setupExtensions()'),app.indexOf('      function downloadSave('))+'\nsetupExtensions();',c);
- return {c,id,storage,downloads};
+  const elements = new Map();
+  const storage = new Map();
+  const downloads = [];
+  const blobs = new Map();
+  function id(key) {
+    if (!elements.has(key)) {
+      elements.set(key, { value: '', addEventListener(type, listener) { this[type] = listener; } });
+    }
+    return elements.get(key);
+  }
+  const context = vm.createContext({
+    id,
+    WishSession,
+    currentSave() {
+      const save = WishSession.createSave(undefined, Date.parse('2026-12-01'));
+      save.catalogs = context.catalogs;
+      save.elements = context.elementMap;
+      save.modes.character.config = context.config;
+      save.modes.character.state = context.wishState;
+      return save;
+    },
+    STORAGE_KEY: storageKey,
+    LEGACY_STORAGE_KEY: storageKey + '-legacy',
+    localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
+    confirm: () => true,
+    location: { reload() { context.reloaded = true; } },
+    Blob,
+    URL: {
+      createObjectURL(blob) {
+        const url = 'blob:test-save';
+        blobs.set(url, blob);
+        return url;
+      },
+      revokeObjectURL(url) { blobs.delete(url); }
+    },
+    document: {
+      createElement(tag) {
+        assert.equal(tag, 'a');
+        return { click() { downloads.push({ name: this.download, file: blobs.get(this.href) }); } };
+      }
+    },
+    setTimeout(callback) { callback(); }
+  });
+  vm.runInContext(catalog, context);
+  vm.runInContext(banners, context);
+  context.config = context.DEFAULT_CONFIG;
+  context.wishState = { ...context.DEFAULT_STATE, total: 89, fivePity: 89, guaranteed5: true };
+  context.catalogs = context.DEFAULT_CATALOGS;
+  context.elementMap = context.DEFAULT_ELEMENTS;
+  const start = app.indexOf('      function bindSaveEvents()');
+  const end = app.indexOf('      loadData();', start);
+  vm.runInContext(app.slice(start, end) + '\nbindSaveEvents();', context);
+  return { context, id, storage, downloads };
 }
-test('export includes all persisted settings and state in versioned envelope',()=>{
- const h=harness();h.id('backup-export').click();
- const save=h.downloads[0];assert.equal(save.format,'teyvat-wish-save');assert.equal(save.version,1);
- for(const k of ['state','config','catalogs','elements'])assert(save.data[k]);
+
+async function importFile(h, file) {
+  const target = { files: [file], value: 'file' };
+  await h.id('backup-import').change({ target });
+  assert.equal(target.value, '');
+}
+
+test('a complete exported JSON file can be reimported and preserves the previous save', async () => {
+  const source = harness();
+  source.id('backup-export').click();
+  const [{ name, file }] = source.downloads;
+  assert.match(name, /^genshin-wish-save-\d{4}-\d{2}-\d{2}\.json$/);
+  assert.equal(file.type, 'application/json');
+  const envelope = JSON.parse(await file.text());
+  assert.equal(envelope.format, 'teyvat-wish-save');
+  assert.equal(envelope.version, 2);
+  const expected = JSON.parse(JSON.stringify(source.context.currentSave()));
+  assert.deepEqual(envelope.data, expected);
+
+  const destination = harness();
+  destination.storage.set(storageKey, 'previous');
+  await importFile(destination, file);
+  assert.deepEqual(JSON.parse(destination.storage.get(storageKey)), expected);
+  assert.equal(destination.storage.get(storageKey + '-before-import'), 'previous');
+  assert.equal(destination.context.reloaded, true);
 });
-test('import accepts legacy raw and new wrapped saves and protects previous save',async()=>{
- for(const wrapped of [false,true]){
- const h=harness(); const data={state:{fivePity:89,guaranteed5:true},config:h.c.DEFAULT_CONFIG,catalogs:h.c.DEFAULT_CATALOGS,elements:h.c.DEFAULT_ELEMENTS};
- const value=wrapped?{format:'teyvat-wish-save',version:1,data}:data;
- h.storage.set('test-save','previous');
- await h.id('backup-import').change({target:{files:[{size:100,text:async()=>JSON.stringify(value)}],value:'file'}});
- assert.equal(h.c.reloaded,true); assert.equal(JSON.parse(h.storage.get('test-save')).state.fivePity,89);
- assert.equal(h.storage.get('test-save-before-import'),'previous');
- }
+
+test('import continues to accept legacy saves without an envelope', async () => {
+  const h = harness();
+  const data = { state: { fivePity: 89, guaranteed5: true }, config: h.context.config, catalogs: h.context.catalogs };
+  const file = new Blob([JSON.stringify(data)]);
+  h.storage.set(storageKey + '-legacy', 'previous legacy');
+  await importFile(h, file);
+  assert.equal(h.storage.get(storageKey + '-before-import'), 'previous legacy');
+  assert.equal(h.storage.get(storageKey + '-legacy'), 'previous legacy');
+  const saved = JSON.parse(h.storage.get(storageKey));
+  assert.equal(saved.modes.character.state.fivePity, 89);
+  assert.equal(saved.modes.character.state.guaranteed5, true);
+  assert.deepEqual(saved.modes.character.obtained, {});
+  assert.ok(saved.modes.weapon.config);
+  assert.equal(h.context.reloaded, true);
 });
-test('invalid or oversized saves do not overwrite current data',async()=>{
- for(const value of [{format:'other',version:1},{state:{fivePity:-1},config:{},catalogs:{}},{}]){
- const h=harness();h.storage.set('test-save','previous');
- await h.id('backup-import').change({target:{files:[{size:100,text:async()=>JSON.stringify(value)}],value:'file'}});
- assert.equal(h.storage.get('test-save'),'previous');assert.match(h.id('backup-status').textContent,/未导入/);
- }
+
+test('invalid or oversized saves do not overwrite current data', async () => {
+  const files = [
+    new Blob(['{"format":"other","version":1}']),
+    new Blob(['{"state":{"fivePity":-1},"config":{},"catalogs":{}}']),
+    new Blob(['{}']),
+    { size: 5 * 1024 * 1024 + 1 }
+  ];
+  for (const file of files) {
+    const h = harness();
+    h.storage.set(storageKey, 'previous');
+    await importFile(h, file);
+    assert.equal(h.storage.get(storageKey), 'previous');
+    assert.equal(h.storage.has(storageKey + '-before-import'), false);
+    assert.match(h.id('backup-status').textContent, /未导入/);
+  }
 });

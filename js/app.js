@@ -43,23 +43,65 @@
         image.src = urls[0];
       }
 
-      function renderElementImage(host, element, text) {
-        host.replaceChildren();
-        var art = document.createElement('span');
-        art.className = 'element-art';
-        setItemArt(art, ELEMENT_IMAGES[element], element, true);
-        var label = document.createElement('span');
-        label.textContent = text;
-        host.append(art, label);
+      function characterElement(name, elements = elementMap) {
+        var key = WishCatalog.normalizeName(name);
+        var element = Object.prototype.hasOwnProperty.call(elements, key) ? elements[key] : '';
+        return Object.prototype.hasOwnProperty.call(ELEMENT_THEMES, element) ? element : '风';
+      }
+
+      function setElementColors(host, element) {
+        var theme = ELEMENT_THEMES[element];
+        host.style.setProperty('--card-primary', theme.primary);
+        host.style.setProperty('--card-deep', theme.deep);
+        host.style.setProperty('--card-rgb', theme.rgb);
+      }
+
+      function elementSymbol(element, eager = false) {
+        var art = wishElement('span', 'element-art');
+        setItemArt(art, ELEMENT_IMAGES[element], element, eager);
+        setElementColors(art, element);
+        return art;
+      }
+
+      function renderElementImage(host, element, text, eager = false) {
+        host.replaceChildren(elementSymbol(element, eager), wishElement('span', '', text));
+      }
+
+      function characterName(name, text = name) {
+        var element = characterElement(name);
+        var label = wishElement('span', 'character-name');
+        label.title = element + '元素';
+        renderElementImage(label, element, text, true);
+        return label;
+      }
+
+      function itemTypeLabel(item) {
+        if (item.type === 'character') return characterElement(item.name) + '元素';
+        return item.weaponType || WishCatalog.getItem(item.name)?.weaponType || weaponTypes[item.name] || '武器类型未设置';
+      }
+
+      function renderItemKind(host, item) {
+        host.classList.add('item-kind');
+        if (item.type === 'character') {
+          var element = characterElement(item.name);
+          setElementColors(host, element);
+          renderElementImage(host, element, element + '元素');
+        } else host.textContent = itemTypeLabel(item);
+      }
+
+      function itemImages(name, itemId) {
+        var item = itemId ? WishCatalog.itemsById[itemId] : WishCatalog.getItem(name);
+        var imageName = item ? item.name : WishCatalog.normalizeName(name);
+        return Object.prototype.hasOwnProperty.call(ITEM_IMAGES, imageName) ? ITEM_IMAGES[imageName] : undefined;
       }
 
       function renderSelectionPreview(select) {
         var preview = document.getElementById(select.id + '-preview');
         if (!preview) return;
         var name = select.value;
-        setItemArt(preview.querySelector('.remote-art'), ITEM_IMAGES[name], '✦', false);
-        var draft = settingsDraftElements || elementMap;
-        preview.querySelector('small').textContent = name + ' · ' + (draft[name] || '风') + '元素';
+        setItemArt(preview.querySelector('.remote-art'), itemImages(name), '✦', false);
+        var element = characterElement(name, settingsDraftElements || elementMap);
+        renderElementImage(preview.querySelector('small'), element, name + ' · ' + element + '元素');
       }
 
       function setupSelectionPreviews() {
@@ -74,7 +116,7 @@
           preview.id = selectId + '-preview';
           var art = document.createElement('div');
           art.className = 'remote-art';
-          preview.append(art, document.createElement('small'));
+          preview.append(art, wishElement('small', 'item-kind'));
           wrap.append(preview);
           select.addEventListener('change', function () { renderSelectionPreview(select); });
         });
@@ -86,21 +128,24 @@
         });
       }
 
-      var STORAGE_KEY =
-        "teyvat-wish-standalone-v1";
+      var STORAGE_KEY = "teyvat-wish-standalone-v2";
+      var LEGACY_STORAGE_KEY = "teyvat-wish-standalone-v1";
 
+      var currentCharacterBanners = WishBanners.current.character.map(WishBanners.createCharacterConfig);
       var config = clone(DEFAULT_CONFIG);
       var catalogs = clone(DEFAULT_CATALOGS);
       var elementMap = clone(DEFAULT_ELEMENTS);
+      var weaponTypes = Object.create(null);
       var settingsDraftCatalogs = null;
       var settingsDraftElements = null;
+      var settingsDraftWeaponTypes = null;
+      var save = WishSession.createSave();
       var wishState = clone(DEFAULT_STATE);
+      var modeLabels = { character: '限定五星角色祈愿', weapon: '武器祈愿', chronicled: '集录祈愿', standard: '常驻祈愿' };
+      var activeMode = 'character';
+      var lastBatches = {};
       var pulling = false;
       var toastTimer = 0;
-      var lastPredictionResults = null;
-      var lastPredictionContext = null;
-      var lastPredictionHistogram = null;
-      var predictionRunning = false;
 
       function id(name) {
         return document.getElementById(name);
@@ -141,7 +186,7 @@
       }
 
       function migrateName(value) {
-        return NAME_MIGRATIONS[value] || value;
+        return WishCatalog.normalizeName(value);
       }
 
       function validSelection(
@@ -420,59 +465,65 @@
         };
       }
 
+      function currentSave() {
+        var index = currentCharacterBanners.findIndex(function (banner) {
+          return banner.up5 === config.up5 && matchesFeaturedFour(banner.up4, config.up4);
+        });
+        var character = Object.assign({}, save.modes.character, {
+          bannerId: index < 0 ? 'custom-character' : WishBanners.current.character[index].id,
+          config: config,
+          state: wishState
+        });
+        return Object.assign({}, save, {
+          catalogs: catalogs,
+          catalogRevision: 1,
+          elements: elementMap,
+          weaponTypes: Object.keys(weaponTypes).length ? weaponTypes : undefined,
+          modes: Object.assign({}, save.modes, { character: character })
+        });
+      }
+
       function loadData() {
         try {
-          var raw =
-            localStorage.getItem(STORAGE_KEY);
-
-          if (!raw) {
-            return;
+          var raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
+          if (!raw) return;
+          var saved = WishSession.readSave(JSON.parse(raw));
+          catalogs = sanitizeCatalogs(saved.catalogs);
+          if (!saved.catalogRevision) {
+            var preview = WishCatalog.previewFiveCharacters.filter(function (name) {
+              return !catalogs.limitedFive.includes(name) && !catalogs.standardFive.includes(name);
+            });
+            catalogs.limitedFive.unshift(...preview);
           }
 
-          var saved = JSON.parse(raw);
+          // Keep the former preset characters available in legacy custom catalogs.
+          if (!catalogs.limitedFive.includes("米提亚") && !catalogs.standardFive.includes("米提亚")) catalogs.limitedFive.unshift("米提亚");
+          if (!catalogs.fourCharacters.includes("瓦列里")) catalogs.fourCharacters.unshift("瓦列里");
 
-          catalogs = sanitizeCatalogs(
-            saved.catalogs
-          );
-
-          // Make new characters available to existing saves without replacing custom pools.
-          ["米提亚"].forEach(function (name) {
-            if (catalogs.limitedFive.indexOf(name) === -1 && catalogs.standardFive.indexOf(name) === -1) catalogs.limitedFive.unshift(name);
+          elementMap = sanitizeElements(saved.elements);
+          weaponTypes = Object.create(null);
+          Object.entries(saved.weaponTypes || {}).forEach(function ([name, type]) {
+            if (WishCatalog.weaponTypes.includes(type)) weaponTypes[WishCatalog.normalizeName(name)] = type;
           });
-          if (catalogs.fourCharacters.indexOf("瓦列里") === -1) catalogs.fourCharacters.unshift("瓦列里");
-
-          elementMap = sanitizeElements(
-            saved.elements
-          );
-
-          config =
-            sanitizeConfig(saved.config);
-
-          wishState =
-            sanitizeState(saved.state);
+          config = sanitizeConfig(saved.modes.character.config);
+          wishState = saved.modes.character.state;
+          save = saved;
         } catch (error) {
           config = clone(DEFAULT_CONFIG);
           catalogs = clone(DEFAULT_CATALOGS);
           elementMap = clone(DEFAULT_ELEMENTS);
+          weaponTypes = Object.create(null);
           wishState = clone(DEFAULT_STATE);
+          save = WishSession.createSave();
         }
       }
 
       function saveData() {
+        save = currentSave();
         try {
-          localStorage.setItem(
-            STORAGE_KEY,
-            JSON.stringify({
-              config: config,
-              state: wishState,
-              catalogs: catalogs,
-              elements: elementMap
-            })
-          );
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
         } catch (error) {
-          showToast(
-            "浏览器阻止了本地存档，本次仍可继续使用"
-          );
+          showToast("浏览器阻止了本地存档，本次仍可继续使用");
         }
       }
 
@@ -491,313 +542,25 @@
         return Math.random();
       }
 
-      function pick(list) {
-        return list[
-          Math.floor(randomUnit() * list.length)
-        ];
-      }
-
-      function rarityPrefix(
-        rarity,
-        pity
-      ) {
-        if (
-          rarity === 5 &&
-          pity >= 90
-        ) {
-          return "五星硬保底 · ";
-        }
-
-        if (
-          rarity === 5 &&
-          pity >= 74
-        ) {
-          return "五星软保底 · ";
-        }
-
-        if (
-          rarity === 4 &&
-          pity >= 10
-        ) {
-          return "四星保底补发 · ";
-        }
-
-        if (
-          rarity === 4 &&
-          pity === 9
-        ) {
-          return "四星软保底 · ";
-        }
-
-        return "";
-      }
-
-      function resolveFive(
-        nextPity,
-        itemId
-      ) {
-        var name = config.up5;
-
-        var mechanism =
-          rarityPrefix(5, nextPity);
-
-        if (wishState.guaranteed5) {
-          mechanism +=
-            "大保底：必定获得当期 UP";
-
-          wishState.guaranteed5 = false;
-        } else if (
-          wishState.radianceLosses >= 3
-        ) {
-          mechanism +=
-            "捕获明光：连续三次歪后必定触发";
-
-          wishState.radianceLosses = 0;
-        } else if (
-          randomUnit() < .5
-        ) {
-          mechanism +=
-            "小保底：50/50 未歪";
-
-          wishState.radianceLosses = 0;
-        } else {
-          var captureRate =
-            wishState.radianceLosses >= 2
-              ? .5
-              : .06;
-
-          if (
-            randomUnit() < captureRate
-          ) {
-            mechanism +=
-              wishState.radianceLosses >= 2
-                ? "捕获明光：连续两次歪后高概率转化"
-                : "捕获明光：基础概率转化为当期 UP";
-
-            wishState.radianceLosses = 0;
-          } else {
-            var standardPool =
-              config.standard5.filter(
-                function (character) {
-                  return (
-                    character !== config.up5
-                  );
-                }
-              );
-
-            if (!standardPool.length) {
-              standardPool =
-                catalogs.standardFive.slice();
-            }
-
-            name = pick(standardPool);
-
-            mechanism +=
-              "小保底歪：下个五星进入大保底";
-
-            wishState.guaranteed5 = true;
-
-            wishState.radianceLosses =
-              Math.min(
-                3,
-                wishState.radianceLosses + 1
-              );
-          }
-        }
-
-        wishState.fivePity = 0;
-        wishState.fourPity += 1;
-
-        return {
-          id: itemId,
-          name: name,
-          rarity: 5,
-          type: "角色",
-          mechanism: mechanism,
-          pity: nextPity,
-          isUp: name === config.up5
-        };
-      }
-
-      function resolveFour(
-        nextPity,
-        itemId
-      ) {
-        var name;
-        var type = "角色";
-
-        var mechanism =
-          rarityPrefix(4, nextPity);
-
-        if (
-          wishState.guaranteed4 ||
-          randomUnit() < .5
-        ) {
-          name = pick(config.up4);
-
-          mechanism +=
-            wishState.guaranteed4
-              ? "四星大保底：获得 UP 四星"
-              : "四星小保底：命中 UP 角色";
-
-          wishState.guaranteed4 = false;
-        } else {
-          var offBannerCharacters =
-            config.fourPool.filter(
-              function (character) {
-                return (
-                  config.up4.indexOf(character) === -1
-                );
-              }
-            );
-
-          if (
-            offBannerCharacters.length &&
-            randomUnit() < .5
-          ) {
-            name =
-              pick(offBannerCharacters);
-          } else {
-            name =
-              pick(config.fourWeapons);
-
-            type = "武器";
-          }
-
-          mechanism +=
-            "四星小保底歪：下个四星必为 UP";
-
-          wishState.guaranteed4 = true;
-        }
-
-        wishState.fivePity += 1;
-        wishState.fourPity = 0;
-
-        return {
-          id: itemId,
-          name: name,
-          rarity: 4,
-          type: type,
-          mechanism: mechanism,
-          pity: nextPity
-        };
-      }
-
-      function resolveThree(
-        nextFivePity,
-        itemId
-      ) {
-        wishState.fivePity += 1;
-        wishState.fourPity += 1;
-
-        return {
-          id: itemId,
-          name: pick(config.threeWeapons),
-          rarity: 3,
-          type: "武器",
-          mechanism: "常规祈愿",
-          pity: nextFivePity
-        };
-      }
-
-      function recordWish(item) {
-        wishState.total += 1;
-        wishState.upCyclePulls += 1;
-
-        if (item.rarity === 5) {
-          wishState.totalFive += 1;
-          wishState.fivePitySum += item.pity;
-
-          if (item.isUp) {
-            wishState.upFiveCount += 1;
-            wishState.lastUpPulls =
-              wishState.upCyclePulls;
-
-            wishState.upPullsSum +=
-              wishState.upCyclePulls;
-
-            wishState.upCyclePulls = 0;
-          } else {
-            wishState.offBannerFiveCount += 1;
-          }
-        } else if (item.rarity === 4) {
-          wishState.totalFour += 1;
-          wishState.fourPitySum += item.pity;
-        } else {
-          wishState.totalThree += 1;
-        }
-      }
-
       function makeWishes(count) {
-        if (pulling) {
-          return;
-        }
+        if (pulling || !canWish()) return;
 
         pulling = true;
         setWishButtonsDisabled(true);
 
-        var batch = [];
-        var seed = Date.now();
-
-        for (
-          var index = 0;
-          index < count;
-          index += 1
-        ) {
-          var nextFivePity =
-            wishState.fivePity + 1;
-
-          var nextFourPity =
-            wishState.fourPity + 1;
-
-          var fiveProbability =
-            fiveRate(nextFivePity);
-
-          var fourProbability =
-            fourRate(nextFourPity);
-
-          var roll = randomUnit();
-          var item;
-
-          if (
-            roll < fiveProbability
-          ) {
-            item = resolveFive(
-              nextFivePity,
-              seed + index
-            );
-          } else {
-            var availableProbability =
-              1 - fiveProbability;
-
-            var effectiveFourProbability =
-              Math.min(
-                fourProbability,
-                availableProbability
-              );
-
-            if (
-              roll <
-              fiveProbability +
-              effectiveFourProbability
-            ) {
-              item = resolveFour(
-                nextFourPity,
-                seed + index
-              );
-            } else {
-              item = resolveThree(
-                nextFivePity,
-                seed + index
-              );
-            }
-          }
-
-          recordWish(item);
-          batch.push(item);
+        var batch;
+        try {
+          batch = WishSession.draw(currentSave(), activeMode, count, randomUnit, catalogs.standardFive);
+        } catch (error) {
+          pulling = false;
+          setWishButtonsDisabled(false);
+          showToast(error.message);
+          return;
         }
-
-        renderResults(batch);
+        save = batch.save;
+        wishState = save.modes.character.state;
+        lastBatches[activeMode] = batch.results;
+        renderResults(batch.results);
         renderState();
         saveData();
 
@@ -810,14 +573,13 @@
         );
       }
 
-      function setWishButtonsDisabled(
-        disabled
-      ) {
-        id("single-wish").disabled =
-          disabled;
-
-        id("ten-wish").disabled =
-          disabled;
+      function setWishButtonsDisabled(disabled) {
+        id('single-wish').disabled = disabled || !canWish();
+        id('ten-wish').disabled = disabled || !canWish();
+        id('settings-open').disabled = disabled;
+        document.querySelectorAll('[data-wish-mode], #path-picker button, #path-controls button').forEach(function (button) {
+          button.disabled = disabled;
+        });
         renderCurrentBanners();
       }
 
@@ -923,81 +685,24 @@
         };
       }
 
-      function applyElementTheme() {
-        var element =
-          elementMap[config.up5] || "风";
-
-        var theme =
-          ELEMENT_THEMES[element] ||
-          ELEMENT_THEMES["风"];
-
-        var root = document.documentElement;
-
-        root.style.setProperty(
-          "--theme-primary",
-          theme.primary
-        );
-
-        root.style.setProperty(
-          "--theme-accent",
-          theme.accent
-        );
-
-        root.style.setProperty(
-          "--theme-deep",
-          theme.deep
-        );
-
-        root.style.setProperty(
-          "--theme-soft",
-          theme.soft
-        );
-
-        root.style.setProperty(
-          "--theme-pale",
-          theme.pale
-        );
-
-        root.style.setProperty(
-          "--theme-rgb",
-          theme.rgb
-        );
-
-        root.setAttribute(
-          "data-up-element",
-          element
-        );
-
-        renderElementImage(id("up-element-badge"), element, element + "元素");
-
-        var themeMeta =
-          document.querySelector(
-            'meta[name="theme-color"]'
-          );
-
-        if (themeMeta) {
-          themeMeta.setAttribute(
-            "content",
-            theme.soft
-          );
-        }
+      function renderFiveCharacterCard(card, name, label) {
+        if (!card.firstElementChild) card.append(id('featured-five-template').content.cloneNode(true));
+        var element = characterElement(name);
+        setElementColors(card, element);
+        setItemArt(card.querySelector('.featured-avatar'), itemImages(name), '✦', true);
+        card.querySelector('strong').textContent = name;
+        card.querySelector('.featured-label').textContent = label;
+        renderElementImage(card.querySelector('.element-badge'), element, element + '元素', true);
       }
 
       function renderFeaturedRoster() {
-        setItemArt(id("up-five-avatar"), ITEM_IMAGES[config.up5], '✦', true);
-        id("up-character").textContent =
-          config.up5;
+        renderFiveCharacterCard(id('up-five-card'), config.up5, '本期五星概率 UP');
 
         config.up4.forEach(
           function (character, index) {
             var number = index + 1;
 
-            var element =
-              elementMap[character] || "风";
-
-            var theme =
-              ELEMENT_THEMES[element] ||
-              ELEMENT_THEMES["风"];
+            var element = characterElement(character);
 
             var card = id(
               "up-four-card-" + number
@@ -1007,23 +712,9 @@
               "up-four-name-" + number
             ).textContent = character;
 
-            setItemArt(id("up-four-avatar-" + number), ITEM_IMAGES[character], '✦', true);
-            renderElementImage(id("up-four-element-" + number), element, element + "元素");
-
-            card.style.setProperty(
-              "--card-primary",
-              theme.primary
-            );
-
-            card.style.setProperty(
-              "--card-deep",
-              theme.deep
-            );
-
-            card.style.setProperty(
-              "--card-rgb",
-              theme.rgb
-            );
+            setItemArt(id("up-four-avatar-" + number), itemImages(character), '✦', true);
+            renderElementImage(id("up-four-element-" + number), element, element + "元素", true);
+            setElementColors(card, element);
 
             card.setAttribute(
               "aria-label",
@@ -1036,186 +727,142 @@
         );
       }
 
+      function matchesFeaturedFour(first, second) {
+        return first.length === second.length && first.every(function (name) { return second.includes(name); });
+      }
+
       function setupCurrentBanners() {
         var host = id("current-banners");
-        id("banner-switch-note").textContent = "切换继承保底与统计 · 共用四星 UP：" + CURRENT_BANNERS.fourStars.join("、");
-        CURRENT_BANNERS.fiveStars.forEach(function (name) {
+        currentCharacterBanners.forEach(function (banner) {
           var button = document.createElement("button");
           button.type = "button";
           button.className = "current-banner-button";
-          button.setAttribute("data-current-banner", name);
-          button.addEventListener("click", function () { selectCurrentBanner(name); });
+          button.setAttribute("data-current-banner", banner.up5);
+          button.addEventListener("click", function () { selectCurrentBanner(banner.up5); });
           host.append(button);
         });
       }
 
       function renderCurrentBanners() {
-        Array.prototype.forEach.call(id("current-banners").children, function (button) {
-          var name = button.getAttribute("data-current-banner");
-          var selected = config.up5 === name && config.up4.length === CURRENT_BANNERS.fourStars.length &&
-            CURRENT_BANNERS.fourStars.every(function (four) { return config.up4.indexOf(four) !== -1; });
+        Array.prototype.forEach.call(id("current-banners").children, function (button, index) {
+          var banner = currentCharacterBanners[index];
+          var selected = config.up5 === banner.up5 && matchesFeaturedFour(config.up4, banner.up4);
           button.setAttribute("aria-pressed", String(selected));
-          button.textContent = name + (selected ? " · 当前祈愿" : " · 切换祈愿");
+          button.replaceChildren(characterName(banner.up5, banner.up5 + (selected ? " · 当前祈愿" : " · 切换祈愿")));
           button.disabled = pulling;
         });
+        var note = id('banner-switch-note');
+        note.textContent = '切换继承保底与统计';
+        var sharedFour = currentCharacterBanners[0].up4;
+        if (currentCharacterBanners.every(function (banner) { return matchesFeaturedFour(banner.up4, sharedFour); })) {
+          note.append(' · 共用四星 UP：');
+          sharedFour.forEach(function (name, index) {
+            if (index) note.append('、');
+            note.append(characterName(name));
+          });
+        }
       }
 
       function selectCurrentBanner(name) {
-        if (pulling || CURRENT_BANNERS.fiveStars.indexOf(name) === -1) return;
-        if (predictionRunning) {
-          showToast("请等待本次预测完成后再切换卡池");
-          return;
-        }
+        var banner = currentCharacterBanners.find(function (candidate) { return candidate.up5 === name; });
+        if (pulling || !banner) return;
         // Restore preset characters even if they were removed in custom settings.
         catalogs.standardFive = catalogs.standardFive.filter(function (item) { return item !== name; });
         catalogs.limitedFive = unique(catalogs.limitedFive.concat(name));
-        catalogs.fourCharacters = unique(catalogs.fourCharacters.concat(CURRENT_BANNERS.fourStars));
+        catalogs.fourCharacters = unique(catalogs.fourCharacters.concat(banner.up4));
         config.up5 = name;
-        config.up4 = CURRENT_BANNERS.fourStars.slice();
+        config.up4 = banner.up4.slice();
         config.fourPool = unique(config.fourPool.concat(config.up4));
         config.standard5 = config.standard5.filter(function (item) { return item !== name; });
         if (!config.standard5.length) {
-          config.standard5 = DEFAULT_CONFIG.standard5.slice();
+          config.standard5 = banner.standard5.slice();
           catalogs.standardFive = unique(catalogs.standardFive.concat(config.standard5));
           catalogs.limitedFive = catalogs.limitedFive.filter(function (item) { return config.standard5.indexOf(item) === -1; });
         }
         [name].concat(config.up4).forEach(function (item) { elementMap[item] = DEFAULT_ELEMENTS[item]; });
         saveData();
         renderState();
-        syncPredictionState();
         populateSettings(catalogs);
         showToast("已切换至" + name + "祈愿，保底与统计已继承");
       }
 
       function renderState() {
-        applyElementTheme();
-        renderFeaturedRoster();
-        renderCurrentBanners();
+        var character = activeMode === 'character';
+        var standard = activeMode === 'standard';
+        var pool = save.modes[activeMode];
+        var banner = playablePool(activeMode);
+        var state = character ? wishState : pool.state;
+        var targetId = banner ? pool.targetId : null;
+        var fatePoints = targetId ? state.fatePoints : 0;
+        id('character-roster').hidden = !character;
+        id('current-banners').hidden = !character;
+        id('banner-switch-note').hidden = !character;
+        id('wish-mode-label').parentElement.hidden = standard;
+        id('wish-mode-label').textContent = modeLabels[activeMode];
+        id('banner-name').hidden = standard || (!character && !banner);
+        if (character) {
+          id('banner-name').replaceChildren(characterName(config.up5, '「' + config.up5 + '」角色活动祈愿'));
+          renderFeaturedRoster();
+          renderCurrentBanners();
+        } else id('banner-name').textContent = banner?.name || '';
+        renderPathPicker(banner, pool);
 
-        id("banner-name").textContent =
-          "「" +
-          config.up5 +
-          "」角色活动祈愿";
+        var fiveLimit = activeMode === 'weapon' ? 80 : 90;
+        var fourDisplay = Math.min(state.fourPity, 10);
+        id('five-pity').replaceChildren(document.createTextNode(String(state.fivePity)), createCounterSuffix('/ ' + fiveLimit));
+        id('five-progress').max = fiveLimit;
+        id('five-progress').value = state.fivePity;
+        id('four-pity').replaceChildren(document.createTextNode(String(fourDisplay)), createCounterSuffix('/ 10'));
+        id('four-progress').value = fourDisplay;
 
-        id("five-pity").replaceChildren(
-          document.createTextNode(
-            String(wishState.fivePity)
-          ),
-          createCounterSuffix("/ 90")
-        );
+        var guarantee = id('guarantee-state');
+        guarantee.closest('.pity-item').hidden = standard;
+        var awaitingPath = activeMode === 'chronicled' && !targetId;
+        var guaranteedFive = state.guaranteed5 || fatePoints > 0;
+        guarantee.textContent = awaitingPath ? '—' : (guaranteedFive ? '大保底' : '小保底');
+        guarantee.classList.toggle('gold', guaranteedFive);
+        id('guarantee-detail').textContent = fatePoints > 0 ? '必定命中定轨目标'
+          : (state.guaranteed5 ? '必定命中当期 UP' : (character ? '包含捕获明光判定'
+            : (activeMode === 'weapon' ? '75% 命中当期 UP' : (targetId ? '50% 命中定轨' : '等待定轨'))));
 
-        id("five-progress").value =
-          wishState.fivePity;
+        var radiance = id('radiance-state');
+        radiance.closest('.pity-item').hidden = !character;
+        radiance.textContent = state.radianceLosses + ' / 3';
+        radiance.classList.toggle('gold', state.radianceLosses >= 2);
+        id('radiance-detail').textContent = state.radianceLosses >= 3 ? '下次小保底必定触发'
+          : (state.radianceLosses >= 2 ? '下次小保底综合 75% UP' : '记录连续实际歪的次数');
+        var supportsPath = activeMode === 'weapon' || activeMode === 'chronicled';
+        id('fate-card').hidden = !supportsPath;
+        id('fate-points').textContent = targetId ? fatePoints + ' / 1' : '—';
+        id('fate-points').classList.toggle('gold', fatePoints > 0);
+        id('fate-detail').textContent = targetId ? (fatePoints ? '下次出金命中定轨' : '偏离定轨时累积') : '尚未选择定轨';
 
-        var fourDisplay =
-          Math.min(
-            wishState.fourPity,
-            10
-          );
-
-        id("four-pity").replaceChildren(
-          document.createTextNode(
-            String(fourDisplay)
-          ),
-          createCounterSuffix("/ 10")
-        );
-
-        id("four-progress").value =
-          fourDisplay;
-
-        var guarantee =
-          id("guarantee-state");
-
-        guarantee.textContent =
-          wishState.guaranteed5
-            ? "大保底"
-            : "小保底";
-
-        guarantee.classList.toggle(
-          "gold",
-          wishState.guaranteed5
-        );
-
-        id("guarantee-detail").textContent =
-          wishState.guaranteed5
-            ? "必定命中当期 UP"
-            : "包含捕获明光判定";
-
-        var radiance =
-          id("radiance-state");
-
-        radiance.textContent =
-          wishState.radianceLosses +
-          " / 3";
-
-        radiance.classList.toggle(
-          "gold",
-          wishState.radianceLosses >= 2
-        );
-
-        id("radiance-detail").textContent =
-          wishState.radianceLosses >= 3
-            ? "下次小保底必定触发"
-            : wishState.radianceLosses >= 2
-              ? "下次小保底综合 75% UP"
-              : "记录连续实际歪的次数";
-
-        id("total-wishes").textContent =
-          wishState.total + " 抽";
-
-        var trackedTotal =
-          wishState.totalFive +
-          wishState.totalFour +
-          wishState.totalThree;
-
-        id("rarity-counts").textContent =
-          trackedTotal || !wishState.total
-            ? "五星 " +
-              wishState.totalFive +
-              " · 四星 " +
-              wishState.totalFour
-            : "详细分类从本版开始记录";
-
-        id("up-cycle-pulls").textContent =
-          wishState.upCyclePulls + " 抽";
-
-        id("last-up-pulls").textContent =
-          wishState.lastUpPulls
-            ? "第 " +
-              wishState.lastUpPulls +
-              " 抽"
-            : "—";
-
-        id("average-up-pulls").textContent =
-          formatAverage(
-            wishState.upPullsSum,
-            wishState.upFiveCount
-          );
-
-        id("up-count-detail").textContent =
-          "已获得 " +
-          wishState.upFiveCount +
-          " 个 UP 五星";
-
-        id("average-five-pity").textContent =
-          formatAverage(
-            wishState.fivePitySum,
-            wishState.totalFive
-          );
-
-        id("five-count-detail").textContent =
-          "UP " +
-          wishState.upFiveCount +
-          " · 歪 " +
-          wishState.offBannerFiveCount;
-
-        var luck = calculateLuck();
-
-        id("luck-level").textContent =
-          luck.label;
-
-        id("luck-detail").textContent =
-          luck.detail;
+        id('total-wishes').textContent = state.total + ' 抽';
+        id('rarity-counts').textContent = state.totalFive + state.totalFour + state.totalThree || !state.total
+          ? '五星 ' + state.totalFive + ' · 四星 ' + state.totalFour : '详细分类从本版开始记录';
+        ['up-cycle-pulls', 'last-up-pulls', 'average-up-pulls'].forEach(function (key) {
+          id(key).closest('.pity-item').hidden = standard;
+        });
+        id('up-cycle-pulls').textContent = state.upCyclePulls + ' 抽';
+        id('up-cycle-detail').textContent = supportsPath && targetId ? '追踪当前定轨目标'
+          : (activeMode === 'weapon' ? '追踪任一当期 UP' : '从上次 UP 后累计');
+        id('last-up-pulls').textContent = state.lastUpPulls ? '第 ' + state.lastUpPulls + ' 抽' : '—';
+        id('average-up-pulls').textContent = formatAverage(state.upPullsSum, state.upFiveCount);
+        id('up-count-detail').textContent = '已获得 ' + state.upFiveCount + ' 个 UP 五星';
+        id('average-five-pity').textContent = formatAverage(state.fivePitySum, state.totalFive);
+        var tracked = state.upFiveCount + state.offBannerFiveCount;
+        id('five-count-detail').textContent = standard ? '五星样本 ' + state.totalFive
+          : (tracked ? 'UP ' + (100 * state.upFiveCount / tracked).toFixed(1) + '% · 歪 ' + (100 * state.offBannerFiveCount / tracked).toFixed(1) + '%'
+            : 'UP — · 歪 —');
+        id('luck-level').closest('.pity-item').hidden = !character;
+        if (character) {
+          var luck = calculateLuck();
+          id('luck-level').textContent = luck.label;
+          id('luck-detail').textContent = luck.detail;
+        }
+        id('single-wish-cost').textContent = standard ? '相遇之缘 ×1' : '✦ 160';
+        id('ten-wish-cost').textContent = standard ? '相遇之缘 ×10' : '✦ 1,600';
+        setWishButtonsDisabled(pulling);
       }
 
       function createCounterSuffix(text) {
@@ -1308,6 +955,7 @@
 
         displayResults.forEach(
           function (result, index) {
+            var item = { name: result.name, type: result.type === '角色' ? 'character' : 'weapon' };
             var card =
               document.createElement(
                 "button"
@@ -1329,6 +977,7 @@
               result.rarity +
               "星" +
               result.type +
+              "，" + itemTypeLabel(item) +
               "。本轮触发：" +
               result.mechanism
             );
@@ -1351,7 +1000,7 @@
               "true"
             );
 
-            setItemArt(icon, ITEM_IMAGES[result.name], result.type === "角色" ? '✦' : '⌁', false);
+            setItemArt(icon, itemImages(result.name, result.itemId), result.type === "角色" ? '✦' : '⌁', false);
 
             var name =
               document.createElement(
@@ -1370,8 +1019,7 @@
             type.className =
               "result-type";
 
-            type.textContent =
-              result.type;
+            renderItemKind(type, item);
 
             var mechanism =
               document.createElement("div");
@@ -1427,993 +1075,6 @@
         );
 
         stage.append(grid);
-      }
-
-      function predictionNumber(
-        inputId,
-        minimum,
-        maximum
-      ) {
-        return clampInteger(
-          id(inputId).value,
-          minimum,
-          maximum
-        );
-      }
-
-      function getPredictionSettings() {
-        return {
-          fivePity: predictionNumber(
-            "prediction-five-pity",
-            0,
-            89
-          ),
-
-          fourPity: predictionNumber(
-            "prediction-four-pity",
-            0,
-            99
-          ),
-
-          guaranteed5:
-            id("prediction-guarantee").value ===
-            "big",
-
-          guaranteed4:
-            id("prediction-four-guarantee")
-              .value === "big",
-
-          radianceLosses: predictionNumber(
-            "prediction-radiance",
-            0,
-            3
-          ),
-
-          fates: predictionNumber(
-            "prediction-fates",
-            0,
-            1000000
-          ),
-
-          primogems: predictionNumber(
-            "prediction-primos",
-            0,
-            160000000
-          ),
-
-          starglitter: predictionNumber(
-            "prediction-glitter",
-            0,
-            1000000
-          ),
-
-          stardust: predictionNumber(
-            "prediction-dust",
-            0,
-            1000000
-          ),
-
-          dustQuota: predictionNumber(
-            "prediction-dust-quota",
-            0,
-            5
-          ),
-
-          runs: predictionNumber(
-            "prediction-runs",
-            1,
-            1000000
-          ),
-
-          recycleProfile:
-            id(
-              "prediction-recycle-profile"
-            ).value
-        };
-      }
-
-      function calculateInitialBudget(
-        settings
-      ) {
-        var primoPulls = Math.floor(
-          settings.primogems / 160
-        );
-
-        var glitterPulls = Math.floor(
-          settings.starglitter / 5
-        );
-
-        var dustPulls = Math.min(
-          settings.dustQuota,
-          Math.floor(
-            settings.stardust / 75
-          )
-        );
-
-        return {
-          total:
-            settings.fates +
-            primoPulls +
-            glitterPulls +
-            dustPulls,
-
-          fatePulls: settings.fates,
-          primoPulls: primoPulls,
-          glitterPulls: glitterPulls,
-          dustPulls: dustPulls,
-          starglitter:
-            settings.starglitter -
-            glitterPulls * 5,
-          stardust:
-            settings.stardust -
-            dustPulls * 75,
-          dustQuota:
-            settings.dustQuota -
-            dustPulls
-        };
-      }
-
-      function updatePredictionBudget() {
-        var settings =
-          getPredictionSettings();
-
-        var budget =
-          calculateInitialBudget(settings);
-
-        id("prediction-base-pulls").textContent =
-          budget.total + " 抽";
-
-        id("prediction-equation").textContent =
-          settings.fates +
-          " 缘 + " +
-          budget.primoPulls +
-          " 原石兑换 + " +
-          budget.glitterPulls +
-          " 星辉兑换 + " +
-          budget.dustPulls +
-          " 星尘兑换";
-      }
-
-      function syncPredictionState() {
-        id("prediction-five-pity").value =
-          wishState.fivePity;
-
-        id("prediction-four-pity").value =
-          wishState.fourPity;
-
-        id("prediction-guarantee").value =
-          wishState.guaranteed5
-            ? "big"
-            : "small";
-
-        id("prediction-radiance").value =
-          String(wishState.radianceLosses);
-
-        id("prediction-four-guarantee").value =
-          wishState.guaranteed4
-            ? "big"
-            : "small";
-
-        updatePredictionBudget();
-      }
-
-      function createPredictionRandom() {
-        var seed = (
-          Date.now() ^
-          Math.floor(Math.random() * 4294967296)
-        ) >>> 0;
-
-        if (
-          window.crypto &&
-          window.crypto.getRandomValues
-        ) {
-          var seedData =
-            new Uint32Array(1);
-
-          window.crypto.getRandomValues(
-            seedData
-          );
-
-          seed ^= seedData[0];
-        }
-
-        return function () {
-          seed =
-            (seed + 0x6D2B79F5) >>> 0;
-
-          var value = seed;
-
-          value = Math.imul(
-            value ^ value >>> 15,
-            value | 1
-          );
-
-          value ^=
-            value + Math.imul(
-              value ^ value >>> 7,
-              value | 61
-            );
-
-          return (
-            (value ^ value >>> 14) >>> 0
-          ) / 4294967296;
-        };
-      }
-
-      function createPredictionStore(count) {
-        return {
-          count: count,
-          success: new Uint8Array(count),
-          upAt: new Uint16Array(count),
-          pulls: new Uint16Array(count),
-          recycled: new Uint16Array(count),
-          fiveCount: new Uint8Array(count),
-          offBannerFive:
-            new Uint8Array(count)
-        };
-      }
-
-      function storePredictionResult(
-        store,
-        index,
-        result
-      ) {
-        store.success[index] =
-          result.success ? 1 : 0;
-
-        store.upAt[index] = result.upAt;
-        store.pulls[index] = result.pulls;
-        store.recycled[index] =
-          result.recycled;
-
-        store.fiveCount[index] =
-          result.fiveCount;
-
-        store.offBannerFive[index] =
-          result.offBannerFive;
-      }
-
-      function histogramMedian(
-        histogram,
-        count
-      ) {
-        if (!count) {
-          return 0;
-        }
-
-        var lowerTarget =
-          Math.floor((count + 1) / 2);
-
-        var upperTarget =
-          Math.floor(count / 2) + 1;
-
-        var cumulative = 0;
-        var lower = 0;
-        var upper = 0;
-
-        for (
-          var value = 1;
-          value < histogram.length;
-          value += 1
-        ) {
-          cumulative += histogram[value];
-
-          if (
-            !lower &&
-            cumulative >= lowerTarget
-          ) {
-            lower = value;
-          }
-
-          if (cumulative >= upperTarget) {
-            upper = value;
-            break;
-          }
-        }
-
-        return (lower + upper) / 2;
-      }
-
-      function formatDistributionRate(
-        count,
-        total
-      ) {
-        if (!count || !total) {
-          return "0%";
-        }
-
-        var rate = count / total * 100;
-
-        if (rate < .001) {
-          return "<0.001%";
-        }
-
-        if (rate < 1) {
-          return rate.toFixed(3) + "%";
-        }
-
-        if (rate < 10) {
-          return rate.toFixed(2) + "%";
-        }
-
-        return rate.toFixed(1) + "%";
-      }
-
-      function renderPredictionDistribution(
-        histogram,
-        total
-      ) {
-        var chart =
-          id("prediction-histogram");
-
-        var binSize = clampInteger(
-          id("prediction-bin-size").value,
-          5,
-          20
-        );
-
-        var successCount = 0;
-        var lastSuccessPull = 0;
-
-        for (
-          var pull = 1;
-          pull < histogram.length;
-          pull += 1
-        ) {
-          if (histogram[pull]) {
-            successCount += histogram[pull];
-            lastSuccessPull = pull;
-          }
-        }
-
-        var failureCount =
-          Math.max(0, total - successCount);
-
-        id(
-          "prediction-distribution-success"
-        ).textContent =
-          "成功出金 " +
-          successCount.toLocaleString("zh-CN") +
-          " 轮 · " +
-          formatDistributionRate(
-            successCount,
-            total
-          );
-
-        id(
-          "prediction-distribution-failure"
-        ).textContent =
-          "资源耗尽未出金 " +
-          failureCount.toLocaleString("zh-CN") +
-          " 轮 · " +
-          formatDistributionRate(
-            failureCount,
-            total
-          );
-
-        chart.replaceChildren();
-        chart.classList.toggle(
-          "is-empty",
-          !successCount
-        );
-
-        if (!successCount) {
-          var empty =
-            document.createElement("div");
-
-          empty.className = "histogram-empty";
-          empty.textContent =
-            "本次模拟没有任何轮次获得当期 UP 五星，因此暂无可绘制的出金区间。";
-
-          chart.append(empty);
-
-          id(
-            "prediction-distribution-scale"
-          ).textContent = "暂无成功样本";
-
-          return;
-        }
-
-        var binCount = Math.ceil(
-          lastSuccessPull / binSize
-        );
-
-        var bins =
-          new Uint32Array(binCount);
-
-        for (
-          var value = 1;
-          value <= lastSuccessPull;
-          value += 1
-        ) {
-          bins[
-            Math.floor((value - 1) / binSize)
-          ] += histogram[value];
-        }
-
-        var maximum = 0;
-
-        for (
-          var binIndex = 0;
-          binIndex < bins.length;
-          binIndex += 1
-        ) {
-          maximum = Math.max(
-            maximum,
-            bins[binIndex]
-          );
-        }
-
-        id(
-          "prediction-distribution-scale"
-        ).textContent =
-          "最高柱：" +
-          maximum.toLocaleString("zh-CN") +
-          " 轮";
-
-        for (
-          var index = 0;
-          index < bins.length;
-          index += 1
-        ) {
-          var count = bins[index];
-          var start = index * binSize + 1;
-          var end = (index + 1) * binSize;
-          var rateText =
-            formatDistributionRate(
-              count,
-              total
-            );
-
-          var column =
-            document.createElement("div");
-
-          column.className =
-            "histogram-column";
-          column.setAttribute(
-            "role",
-            "listitem"
-          );
-          column.tabIndex = 0;
-          column.setAttribute(
-            "aria-label",
-            "第 " +
-            start +
-            " 至 " +
-            end +
-            " 抽获得 UP：" +
-            count +
-            " 轮，占全部模拟的 " +
-            rateText
-          );
-
-          var stat =
-            document.createElement("div");
-
-          stat.className = "histogram-stat";
-
-          var countLabel =
-            document.createElement("strong");
-
-          countLabel.textContent =
-            count.toLocaleString("zh-CN") +
-            " 次";
-
-          var rateLabel =
-            document.createElement("small");
-
-          rateLabel.textContent = rateText;
-          stat.append(countLabel, rateLabel);
-
-          var track =
-            document.createElement("div");
-
-          track.className = "histogram-track";
-
-          var bar =
-            document.createElement("div");
-
-          bar.className = "histogram-bar";
-          bar.style.height = count
-            ? Math.max(
-                2,
-                count / maximum * 100
-              ) + "%"
-            : "0";
-
-          track.append(bar);
-
-          var range =
-            document.createElement("span");
-
-          range.className = "histogram-range";
-          range.textContent =
-            start + "–" + end + " 抽";
-
-          column.append(stat, track, range);
-          chart.append(column);
-        }
-      }
-
-      function renderPrediction(
-        store,
-        stats,
-        budget,
-        settings
-      ) {
-        var median = histogramMedian(
-          stats.histogram,
-          stats.successCount
-        );
-
-        id("prediction-success-rate").textContent =
-          (
-            Math.round(
-              stats.successCount /
-              store.count * 1000
-            ) / 10
-          ) + "%";
-
-        id("prediction-average").textContent =
-          stats.successCount
-            ? (
-                Math.round(
-                  stats.successPullTotal /
-                  stats.successCount * 10
-                ) / 10
-              ) + " 抽"
-            : "—";
-
-        id("prediction-median").textContent =
-          stats.successCount
-            ? median + " 抽"
-            : "—";
-
-        id(
-          "prediction-recycled-average"
-        ).textContent =
-          (
-            Math.round(
-              stats.recycledTotal /
-              store.count * 10
-            ) / 10
-          ) + " 抽";
-
-        lastPredictionResults = store;
-        lastPredictionHistogram =
-          stats.histogram;
-
-        renderPredictionDistribution(
-          lastPredictionHistogram,
-          store.count
-        );
-
-        lastPredictionContext = {
-          budget: clone(budget),
-          settings: clone(settings),
-          upFive: config.up5,
-          generatedAt:
-            new Date().toISOString()
-        };
-
-        id("prediction-export-note").textContent =
-          "本次共完成 " +
-          store.count +
-          " 轮模拟。页面仅保留汇总，完整逐轮结果可下载 CSV。";
-
-        id("prediction-placeholder").hidden = true;
-        id("prediction-output").hidden = false;
-
-        id("prediction-equation").textContent =
-          budget.total +
-          " 抽初始预算；逐轮消耗与回收明细可下载 CSV";
-      }
-
-      function csvValue(value) {
-        if (
-          value === null ||
-          value === undefined
-        ) {
-          value = "";
-        }
-
-        return (
-          "\"" +
-          String(value).replace(
-            /\"/g,
-            "\"\""
-          ) +
-          "\""
-        );
-      }
-
-      function recycleProfileName(value) {
-        if (value === "conservative") {
-          return "保守：四星、五星均不计星辉";
-        }
-
-        if (value === "mature") {
-          return "高命：四星角色5、武器2，歪五星10";
-        }
-
-        return "常规：每个四星按2星辉，五星不计";
-      }
-
-      function downloadPredictionCsv() {
-        if (
-          !lastPredictionResults ||
-          !lastPredictionResults.count ||
-          !lastPredictionContext
-        ) {
-          showToast(
-            "请先完成一次出金预测"
-          );
-
-          return;
-        }
-
-        var downloadButton =
-          id("prediction-download");
-
-        downloadButton.disabled = true;
-        downloadButton.textContent =
-          "正在生成 CSV…";
-
-        var store = lastPredictionResults;
-        var context = lastPredictionContext;
-        var settings = context.settings;
-
-        var header = [
-          "轮次",
-          "目标UP五星",
-          "是否获得UP",
-          "第几抽获得UP",
-          "实际消耗抽数",
-          "回收增加抽数",
-          "本轮五星数量",
-          "歪五星数量",
-          "初始可用抽数",
-          "起始五星水位",
-          "起始四星水位",
-          "下一五星状态",
-          "下一四星状态",
-          "明光连续歪次数",
-          "纠缠之缘",
-          "原石",
-          "初始星辉",
-          "初始星尘",
-          "本月剩余星尘兑换",
-          "星辉返还估算",
-          "模拟生成时间"
-        ];
-
-        var parts = [
-          "\ufeff" +
-          header.map(csvValue).join(",") +
-          "\r\n"
-        ];
-
-        var index = 0;
-
-        function finishCsv() {
-          try {
-            var blob = new Blob(
-              parts,
-              {
-                type:
-                  "text/csv;charset=utf-8"
-              }
-            );
-
-            var objectUrl =
-              URL.createObjectURL(blob);
-
-            var link =
-              document.createElement("a");
-
-            link.href = objectUrl;
-            link.download =
-              "UP五星预测明细_" +
-              context.generatedAt
-                .replace(/[:.]/g, "-") +
-              ".csv";
-
-            document.body.append(link);
-            link.click();
-            link.remove();
-
-            window.setTimeout(
-              function () {
-                URL.revokeObjectURL(
-                  objectUrl
-                );
-              },
-              1000
-            );
-
-            showToast(
-              "CSV 已生成，共 " +
-              store.count +
-              " 条明细"
-            );
-          } catch (error) {
-            showToast(
-              "CSV 生成失败，请减少模拟次数后重试"
-            );
-          }
-
-          parts = null;
-          downloadButton.disabled = false;
-          downloadButton.textContent =
-            "下载详细结果 CSV";
-        }
-
-        function buildCsvChunk() {
-          var chunk = [];
-          var started =
-            window.performance &&
-            window.performance.now
-              ? window.performance.now()
-              : Date.now();
-
-          while (index < store.count) {
-            var success =
-              store.success[index] === 1;
-
-            chunk.push(
-              [
-                index + 1,
-                context.upFive,
-                success ? "是" : "否",
-                success
-                  ? store.upAt[index]
-                  : "",
-                store.pulls[index],
-                store.recycled[index],
-                store.fiveCount[index],
-                store.offBannerFive[index],
-                context.budget.total,
-                settings.fivePity,
-                settings.fourPity,
-                settings.guaranteed5
-                  ? "大保底"
-                  : "小保底",
-                settings.guaranteed4
-                  ? "大保底"
-                  : "小保底",
-                settings.radianceLosses,
-                settings.fates,
-                settings.primogems,
-                settings.starglitter,
-                settings.stardust,
-                settings.dustQuota,
-                recycleProfileName(
-                  settings.recycleProfile
-                ),
-                context.generatedAt
-              ]
-                .map(csvValue)
-                .join(",")
-            );
-
-            index += 1;
-
-            var now =
-              window.performance &&
-              window.performance.now
-                ? window.performance.now()
-                : Date.now();
-
-            if (
-              chunk.length >= 1000 ||
-              now - started >= 12
-            ) {
-              break;
-            }
-          }
-
-          parts.push(
-            chunk.join("\r\n") + "\r\n"
-          );
-
-          downloadButton.textContent =
-            "生成 CSV " +
-            Math.floor(
-              index / store.count * 100
-            ) +
-            "%";
-
-          if (index < store.count) {
-            window.setTimeout(
-              buildCsvChunk,
-              0
-            );
-          } else {
-            finishCsv();
-          }
-        }
-
-        window.setTimeout(buildCsvChunk, 0);
-      }
-
-      function runPrediction() {
-        if (predictionRunning) {
-          return;
-        }
-
-        var settings =
-          getPredictionSettings();
-
-        var budget =
-          calculateInitialBudget(settings);
-
-        if (!budget.total) {
-          showToast(
-            "当前资源不足 1 抽，请先填写纠缠之缘、原石、星辉或星尘"
-          );
-
-          return;
-        }
-
-        var runButton =
-          id("prediction-run");
-
-        var progress =
-          id("prediction-run-progress");
-
-        var status =
-          id("prediction-run-status");
-
-        var downloadButton =
-          id("prediction-download");
-
-        predictionRunning = true;
-        runButton.disabled = true;
-        downloadButton.disabled = true;
-        runButton.textContent = "模拟中 0%";
-        progress.hidden = false;
-        progress.value = 0;
-        status.textContent =
-          "正在分批计算，期间页面仍可正常响应";
-
-        var store = createPredictionStore(
-          settings.runs
-        );
-
-        var stats = {
-          successCount: 0,
-          successPullTotal: 0,
-          recycledTotal: 0,
-          histogram: new Uint32Array(5001)
-        };
-
-        var random = createPredictionRandom();
-        var index = 0;
-        var lastPercent = -1;
-
-        function finishPrediction() {
-          renderPrediction(
-            store,
-            stats,
-            budget,
-            settings
-          );
-
-          predictionRunning = false;
-          runButton.disabled = false;
-          downloadButton.disabled = false;
-          runButton.textContent =
-            "重新独立模拟";
-          progress.value = 100;
-          status.textContent =
-            "已完成 " +
-            settings.runs +
-            " 轮独立模拟";
-
-          window.setTimeout(
-            function () {
-              if (!predictionRunning) {
-                progress.hidden = true;
-              }
-            },
-            800
-          );
-        }
-
-        function processPredictionChunk() {
-          try {
-            var started =
-              window.performance &&
-              window.performance.now
-                ? window.performance.now()
-                : Date.now();
-
-            var processed = 0;
-
-            while (index < settings.runs) {
-              var result =
-                simulatePredictionRun(
-                  settings,
-                  budget,
-                  random
-                );
-
-              storePredictionResult(
-                store,
-                index,
-                result
-              );
-
-              stats.recycledTotal +=
-                result.recycled;
-
-              if (result.success) {
-                stats.successCount += 1;
-                stats.successPullTotal +=
-                  result.upAt;
-
-                stats.histogram[
-                  result.upAt
-                ] += 1;
-              }
-
-              index += 1;
-              processed += 1;
-
-              var now =
-                window.performance &&
-                window.performance.now
-                  ? window.performance.now()
-                  : Date.now();
-
-              if (
-                processed >= 1200 ||
-                (
-                  processed >= 40 &&
-                  now - started >= 12
-                )
-              ) {
-                break;
-              }
-            }
-
-            var percent = Math.floor(
-              index / settings.runs * 100
-            );
-
-            if (percent !== lastPercent) {
-              lastPercent = percent;
-              progress.value = percent;
-              runButton.textContent =
-                "模拟中 " + percent + "%";
-            }
-
-            if (index < settings.runs) {
-              window.setTimeout(
-                processPredictionChunk,
-                0
-              );
-            } else {
-              finishPrediction();
-            }
-          } catch (error) {
-            predictionRunning = false;
-            runButton.disabled = false;
-            downloadButton.disabled = false;
-            runButton.textContent =
-              "重新独立模拟";
-            progress.hidden = true;
-            status.textContent = "";
-            showToast(
-              "模拟未能完成，请降低轮数后重试"
-            );
-          }
-        }
-
-        window.setTimeout(
-          processPredictionChunk,
-          0
-        );
       }
 
       function populateSelect(
@@ -2511,6 +1172,7 @@
 
         settingsDraftElements =
           clone(elementMap);
+        settingsDraftWeaponTypes = Object.assign(Object.create(null), weaponTypes);
 
         populateSettings(
           settingsDraftCatalogs
@@ -2602,6 +1264,7 @@
           wishState.upPullsSum;
 
         renderCatalogManager();
+        syncPoolSettings();
       }
 
       function captureSettingsSelection() {
@@ -2737,6 +1400,7 @@
           id("three-weapon-select"),
           preserved.threeWeapons
         );
+        Object.values(poolForms).forEach(function (form) { refreshPoolFields(form); });
       }
 
       function renderCatalogManager() {
@@ -2763,6 +1427,8 @@
 
         id("catalog-item-element").hidden =
           !isCharacter;
+        id('catalog-item-weapon-type').hidden = isCharacter;
+        syncManagerWeaponType();
 
         id("catalog-manager-note").textContent =
           CATALOG_LABELS[category] +
@@ -2772,8 +1438,17 @@
           (
             isCharacter
               ? "添加或更新角色时请选择元素属性。"
-              : "武器条目不需要元素属性。"
+              : "已收录武器会自动显示类型。添加或更新自定义武器时请选择武器类型。"
           );
+      }
+
+      function syncManagerWeaponType() {
+        var select = id('catalog-item-weapon-type');
+        if (select.hidden || !settingsDraftWeaponTypes) return;
+        var name = migrateName(id('catalog-item-name').value.trim());
+        var knownType = WishCatalog.getItem(name)?.weaponType;
+        select.value = knownType || settingsDraftWeaponTypes[name] || '';
+        select.disabled = Boolean(knownType);
       }
 
       function syncManagerSelectedItem() {
@@ -2801,7 +1476,7 @@
             settingsDraftElements[
               selected[0]
             ] || "风";
-        }
+        } else syncManagerWeaponType();
       }
 
       function addCatalogItem() {
@@ -2851,6 +1526,13 @@
 
           settingsDraftElements[name] =
             id("catalog-item-element").value;
+        } else if (!WishCatalog.getItem(name)?.weaponType) {
+          var weaponType = id('catalog-item-weapon-type').value;
+          if (!WishCatalog.weaponTypes.includes(weaponType)) {
+            showToast('请选择自定义武器的类型');
+            return;
+          }
+          settingsDraftWeaponTypes[name] = weaponType;
         }
 
         var exists =
@@ -2866,14 +1548,14 @@
           captureSettingsSelection();
 
         refreshSettingsOptions(preserved);
-        renderCatalogManager();
         id("catalog-item-name").value = "";
+        renderCatalogManager();
 
         showToast(
           exists
             ? isCharacter
               ? "条目的元素属性已更新"
-              : "该武器条目已存在"
+              : "武器条目已更新"
             : "已添加到" +
               CATALOG_LABELS[category]
         );
@@ -2938,8 +1620,8 @@
         });
 
         refreshSettingsOptions(preserved);
-        renderCatalogManager();
         id("catalog-item-name").value = "";
+        renderCatalogManager();
         showToast("已删除所选条目");
       }
 
@@ -3091,7 +1773,7 @@
         if (
           unique(up4).length !== 3
         ) {
-          selectSettingsPage('banner', true);
+          selectSettingsPage('character', true);
           showToast(
             "三名四星 UP 角色不能重复"
           );
@@ -3105,7 +1787,7 @@
           !fourWeapons.length ||
           !threeWeapons.length
         ) {
-          selectSettingsPage('pools', true);
+          selectSettingsPage('character', true);
           showToast(
             "常驻五星、四星角色、四星武器和三星武器池均不可为空"
           );
@@ -3113,6 +1795,17 @@
           return;
         }
 
+        var nextSave = currentSave();
+        for (var form of Object.values(poolForms)) {
+          try {
+            nextSave = readPoolSettings(nextSave, form);
+          } catch (error) {
+            selectSettingsPage(form.key, true);
+            showToast(error.message);
+            return;
+          }
+        }
+        save = nextSave;
         catalogs = sanitizeCatalogs(
           settingsDraftCatalogs
         );
@@ -3120,6 +1813,7 @@
         elementMap = sanitizeElements(
           settingsDraftElements
         );
+        weaponTypes = settingsDraftWeaponTypes;
 
         config = sanitizeConfig({
           up5:
@@ -3177,7 +1871,6 @@
 
         saveData();
         renderState();
-        syncPredictionState();
         populateSettings(catalogs);
         closeModal("settings-modal");
         showToast("卡池与祈愿状态已保存");
@@ -3204,53 +1897,24 @@
       function closeModal(modalId) {
         id(modalId).hidden = true;
 
+        if (modalId === "records-modal") id("records-open").focus();
+
         if (modalId === "settings-modal") {
           settingsDraftCatalogs = null;
           settingsDraftElements = null;
+          settingsDraftWeaponTypes = null;
           id('settings-open').focus();
         }
 
         if (
           id("settings-modal").hidden &&
           id("rules-modal").hidden &&
-          id("guide-modal").hidden
+          id("guide-modal").hidden &&
+          id("records-modal").hidden
         ) {
           document.body.style.overflow =
             "";
         }
-      }
-
-      function switchMainView(viewName) {
-        var showPrediction =
-          viewName === "prediction";
-
-        id("wish-view").hidden =
-          showPrediction;
-
-        id("prediction-view").hidden =
-          !showPrediction;
-
-        Array.prototype.forEach.call(
-          document.querySelectorAll(
-            "[data-main-view]"
-          ),
-          function (tab) {
-            tab.setAttribute(
-              "aria-selected",
-              String(
-                tab.getAttribute(
-                  "data-main-view"
-                ) === viewName
-              )
-            );
-          }
-        );
-
-        if (showPrediction) {
-          syncPredictionState();
-        }
-
-        window.scrollTo(0, 0);
       }
 
       function showToast(message) {
@@ -3272,27 +1936,28 @@
           );
       }
 
-      function resetRecord() {
-        if (
-          !window.confirm(
-            "确认清空五星、四星、大小保底与捕获明光记录？卡池配置会保留。"
-          )
-        ) {
-          return;
-        }
-
-        wishState =
-          clone(DEFAULT_STATE);
-
+      function resetRecord(key) {
+        if (pulling || !window.confirm('确认清空' + modeLabels[key] + '的保底、累计统计、获得记录和返还？卡池配置会保留，清除的物品将从全账号持有量扣除。')) return;
+        save = WishSession.resetMode(currentSave(), key);
+        wishState = save.modes.character.state;
+        delete lastBatches[key];
         saveData();
         renderState();
-        syncPredictionState();
-        renderEmpty();
-        closeModal("settings-modal");
-        showToast("祈愿记录已重置");
+        if (activeMode === key) renderEmpty();
+        closeModal('settings-modal');
+        showToast(modeLabels[key] + '数据已重置');
       }
 
       function bindEvents() {
+        document.querySelectorAll('[data-wish-mode]').forEach(function (button) {
+          button.addEventListener('click', function () { switchWishMode(button.dataset.wishMode, true); });
+        });
+        id('clear-path').addEventListener('click', function () { choosePath(null); });
+        id('records-open').addEventListener('click', function () { renderRecords(); openModal('records-modal'); });
+        id('backup-import-open').addEventListener('click', function () { id('backup-import').click(); });
+        window.addEventListener('focus', function () {
+          if (activeMode === 'chronicled' && !pulling) renderState();
+        });
         id("single-wish")
           .addEventListener(
             "click",
@@ -3314,6 +1979,7 @@
             "click",
             function () {
               syncSettings();
+              selectSettingsPage(activeMode, false);
               updateSelectionPreviews();
               openModal(
                 "settings-modal"
@@ -3330,24 +1996,6 @@
               );
             }
           );
-
-        Array.prototype.forEach.call(
-          document.querySelectorAll(
-            "[data-main-view]"
-          ),
-          function (tab) {
-            tab.addEventListener(
-              "click",
-              function () {
-                switchMainView(
-                  tab.getAttribute(
-                    "data-main-view"
-                  )
-                );
-              }
-            );
-          }
-        );
 
         id("rules-open")
           .addEventListener(
@@ -3369,46 +2017,6 @@
           .addEventListener(
             "click",
             resetUpPool
-          );
-
-        id("prediction-run")
-          .addEventListener(
-            "click",
-            runPrediction
-          );
-
-        id("prediction-download")
-          .addEventListener(
-            "click",
-            downloadPredictionCsv
-          );
-
-        id("prediction-bin-size")
-          .addEventListener(
-            "change",
-            function () {
-              if (
-                lastPredictionHistogram &&
-                lastPredictionResults
-              ) {
-                renderPredictionDistribution(
-                  lastPredictionHistogram,
-                  lastPredictionResults.count
-                );
-              }
-            }
-          );
-
-        id("prediction-view")
-          .addEventListener(
-            "input",
-            updatePredictionBudget
-          );
-
-        id("prediction-view")
-          .addEventListener(
-            "change",
-            updatePredictionBudget
           );
 
         id("catalog-manager-category")
@@ -3446,6 +2054,9 @@
           );
 
         id("catalog-item-name")
+          .addEventListener('input', syncManagerWeaponType);
+
+        id("catalog-item-name")
           .addEventListener(
             "keydown",
             function (event) {
@@ -3456,11 +2067,7 @@
             }
           );
 
-        id("reset-record")
-          .addEventListener(
-            "click",
-            resetRecord
-          );
+        id('reset-record').addEventListener('click', function () { resetRecord('character'); });
 
         document.addEventListener(
           "click",
@@ -3543,6 +2150,8 @@
               );
             }
 
+            if (!id("records-modal").hidden) closeModal("records-modal");
+
             if (
               !id("guide-modal").hidden
             ) {
@@ -3552,6 +2161,441 @@
             }
           }
         );
+      }
+
+      function activeChronicled() {
+        return WishBanners.getActiveChronicled(WishBanners.current);
+      }
+
+      function playablePool(key) {
+        var pool = save.modes[key];
+        return pool.config && (key !== 'chronicled' || pool.config.custom || pool.bannerId === activeChronicled()?.id)
+          ? pool.config : null;
+      }
+
+      function canWish() {
+        return activeMode !== 'chronicled' || WishEngine.targetOptions('chronicled', playablePool('chronicled')).includes(save.modes.chronicled.targetId);
+      }
+
+      function switchWishMode(key, persist) {
+        if (pulling || !Object.prototype.hasOwnProperty.call(modeLabels, key)) return;
+        activeMode = key;
+        document.querySelectorAll('[data-wish-mode]').forEach(function (button) {
+          button.setAttribute('aria-pressed', String(button.dataset.wishMode === key));
+        });
+        renderState();
+        if (lastBatches[key]) renderResults(lastBatches[key]);
+        else renderEmpty();
+        if (persist) {
+          try { localStorage.setItem(STORAGE_KEY + '-mode', key); } catch (error) { /* Keep the session selection. */ }
+        }
+      }
+
+      function useCurrentChronicled() {
+        var banner = activeChronicled();
+        if (!banner || pulling) return;
+        save = WishSession.setBanner(currentSave(), 'chronicled', banner.id, banner);
+        saveData();
+        renderState();
+        id('path-preset').querySelector('button')?.focus();
+      }
+
+      function choosePath(targetId) {
+        if (pulling) return;
+        if (activeMode === 'chronicled' && !playablePool(activeMode)) {
+          renderState();
+          return;
+        }
+        save = WishSession.setTarget(currentSave(), activeMode, targetId);
+        saveData();
+        renderState();
+        var cards = Array.from(id('path-options').querySelectorAll('button'));
+        var selected = cards.find(function (button) { return button.dataset.target === targetId; });
+        (selected || cards[0])?.focus({ preventScroll: Boolean(selected) });
+      }
+
+      function wishElement(tag, className, text) {
+        var node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+      }
+
+      function wishButton(className, text, action) {
+        var button = wishElement('button', className, text);
+        button.type = 'button';
+        button.addEventListener('click', action);
+        return button;
+      }
+
+      function pathCard(itemId, targetId) {
+        var item = WishCatalog.findItem(itemId);
+        var character = item.type === 'character';
+        var card = wishButton(character ? 'featured-five-card' : 'path-card', undefined, function () { choosePath(itemId); });
+        card.dataset.target = itemId;
+        card.dataset.itemType = item.type;
+        card.setAttribute('aria-pressed', String(itemId === targetId));
+        card.setAttribute('aria-label', '定轨 ' + item.name + '，' + itemTypeLabel(item));
+        if (character) {
+          renderFiveCharacterCard(card, item.name, '五星角色');
+          return card;
+        }
+        var art = wishElement('span');
+        setItemArt(art, itemImages(item.name, item.id), '⌁', true);
+        var copy = wishElement('span', 'path-card-copy');
+        var kind = wishElement('span');
+        renderItemKind(kind, item);
+        copy.append(wishElement('strong', '', item.name), kind);
+        card.append(art, copy);
+        return card;
+      }
+
+      function chronicledColumns(banner) {
+        if (banner.displayPairs?.length && !banner.custom) return banner.displayPairs;
+        var characters = banner.drops.fiveCharacters;
+        var weapons = banner.drops.fiveWeapons;
+        return Array.from({ length: Math.max(characters.length, weapons.length) }, function (_, index) {
+          return { character: characters[index], weapon: weapons[index] };
+        });
+      }
+
+      function renderPathPicker(banner, pool) {
+        var isChronicled = activeMode === 'chronicled';
+        var show = activeMode === 'weapon' || isChronicled;
+        id('path-picker').hidden = !show || !banner;
+        id('path-controls').hidden = !show;
+        if (!show) return;
+        var presetHost = id('path-preset');
+        var options = id('path-options');
+        var bannerId = banner?.id || '';
+        var sameBanner = options.dataset.bannerId === bannerId;
+        var scrollLeft = sameBanner ? options.scrollLeft : 0;
+        options.dataset.bannerId = bannerId;
+        presetHost.replaceChildren();
+        options.replaceChildren();
+        options.classList.toggle('chronicled-options', isChronicled);
+        options.classList.toggle('chronicled-weapons-only', Boolean(isChronicled && banner && !banner.drops.fiveCharacters.length));
+
+        var published = isChronicled ? activeChronicled() : null;
+        if (published) {
+          var shortcut = wishButton('current-banner-button', '当期集录 · ' + published.name, useCurrentChronicled);
+          shortcut.setAttribute('aria-pressed', String(banner?.id === published.id));
+          presetHost.append(shortcut);
+        }
+        presetHost.hidden = !published;
+        if (banner && isChronicled) {
+          chronicledColumns(banner).forEach(function (pair) {
+            var column = wishElement('div', 'path-column');
+            if (pair.character) column.append(pathCard(pair.character, pool.targetId));
+            if (pair.weapon) column.append(pathCard(pair.weapon, pool.targetId));
+            options.append(column);
+          });
+        } else if (banner) {
+          banner.featured.fiveWeapons.forEach(function (itemId) { options.append(pathCard(itemId, pool.targetId)); });
+        }
+        options.scrollLeft = scrollLeft;
+        if (isChronicled && !sameBanner && pool.targetId) {
+          var selected = options.querySelector('[aria-pressed="true"]');
+          if (selected) {
+            var overflow = selected.getBoundingClientRect().right - options.getBoundingClientRect().right + 3;
+            if (overflow > 0) options.scrollLeft = overflow;
+          }
+        }
+        var target = banner && WishCatalog.findItem(pool.targetId);
+        var hint = id('path-hint');
+        if (target?.type === 'character') hint.replaceChildren('已定轨 ', characterName(target.name));
+        else if (target) hint.textContent = '已定轨 ' + target.name + ' · ' + itemTypeLabel(target);
+        else if (!banner) hint.textContent = published ? '选择当期集录，或在设置中启用自定义卡池。' : '暂无当期集录，可在设置中启用自定义卡池。';
+        else hint.textContent = isChronicled ? '选择一名五星角色或一把五星武器后开始祈愿。' : '可选择定轨武器。未定轨时，追 UP 统计计入任一当期 UP。';
+        id('clear-path').hidden = !target;
+      }
+
+      function recordCard(item, owned) {
+        var card = wishElement('article', 'record-item');
+        var character = item.type === 'character';
+        var level = Math.min(character ? 6 : 5, character ? owned - 1 : owned);
+        var badge = wishElement('span', 'record-level', String(level));
+        badge.classList.toggle('is-max', level === (character ? 6 : 5));
+        badge.setAttribute('aria-label', (character ? '命座 ' : '可精炼至 ') + level);
+        badge.title = badge.getAttribute('aria-label');
+        var art = wishElement('div');
+        setItemArt(art, itemImages(item.name, item.id), character ? '✦' : '⌁', false);
+        var kind = wishElement('span');
+        renderItemKind(kind, item);
+        var detail = '本池 ×' + item.count + ' · 全部 ×' + owned;
+        if (!character && owned > 5) detail += ' · 额外 ' + (owned - 5) + ' 件';
+        card.append(badge, art, wishElement('strong', '', item.name), kind, wishElement('small', '', detail));
+        return card;
+      }
+
+      function renderRecords() {
+        var host = id('records-content');
+        host.replaceChildren();
+        Object.keys(modeLabels).forEach(function (key) {
+          var pool = save.modes[key];
+          var section = wishElement('section', 'records-section');
+          section.append(wishElement('h3', '', modeLabels[key]));
+          var reward = pool.rewards;
+          section.append(wishElement('p', 'records-rewards',
+            '星尘 ' + reward.stardust + ' · 星辉 ' + reward.starglitter + ' · 无主的命星 ' + reward.masterlessStellaFortuna));
+          var items = Object.values(pool.obtained).sort(function (a, b) {
+            return b.rarity - a.rarity || a.type.localeCompare(b.type) || a.name.localeCompare(b.name, 'zh-CN');
+          });
+          if (items.length) {
+            var grid = wishElement('div', 'records-grid');
+            items.forEach(function (item) { grid.append(recordCard(item, WishSession.ownedCount(save, item.id))); });
+            section.append(grid);
+          } else section.append(wishElement('p', 'records-empty', '暂无获得记录'));
+          host.append(section);
+        });
+        host.scrollTop = 0;
+      }
+
+      var poolSchemas = {
+        fiveCharacters: ['五星角色', 'character', 5, ['standardFive', 'limitedFive']],
+        fiveWeapons: ['五星武器', 'weapon', 5, ['fiveWeapons']],
+        fourCharacters: ['四星角色', 'character', 4, ['fourCharacters']],
+        fourWeapons: ['四星武器', 'weapon', 4, ['fourWeapons']],
+        threeWeapons: ['三星武器', 'weapon', 3, ['threeWeapons']]
+      };
+      var poolForms = {};
+
+      function fieldLabel(text, control, className) {
+        var label = wishElement('label', className || 'field');
+        label.append(wishElement('span', '', text), control);
+        return label;
+      }
+
+      function settingsHeading(text) {
+        var header = wishElement('header', 'settings-page-head');
+        header.append(wishElement('h3', '', text));
+        return header;
+      }
+
+      function selectOptions(select, pairs, selected) {
+        select.replaceChildren();
+        pairs.forEach(function (pair) {
+          var option = wishElement('option', '', pair[1]);
+          option.value = pair[0];
+          select.append(option);
+        });
+        if (select.multiple) setMultipleValue(select, selected);
+        else select.value = selected;
+      }
+
+      function poolItems(field, selected) {
+        var schema = poolSchemas[field];
+        var choices = schema[3].flatMap(function (category) { return settingsDraftCatalogs[category]; });
+        var ids = unique(selected.concat(choices.map(function (name) {
+          return WishCatalog.getItem(name, schema[1], schema[2]).id;
+        })));
+        return ids.map(function (itemId) { return [itemId, WishCatalog.findItem(itemId).name]; });
+      }
+
+      function refreshPoolFields(form, values) {
+        form.groups.forEach(function (field) {
+          var selected = values ? (values[field.section]?.[field.key] || []) : getMultipleValue(field.select);
+          selectOptions(field.select, poolItems(field.key, selected), selected);
+        });
+      }
+
+      function draftPoolConfig(form) {
+        var drops = { fiveCharacters: [], fiveWeapons: [], fourCharacters: [], fourWeapons: [], threeWeapons: [] };
+        var featured = {};
+        form.groups.forEach(function (field) {
+          var list = field.section === 'drops' ? drops : featured;
+          list[field.key] = getMultipleValue(field.select);
+        });
+        if (form.key === 'weapon') {
+          drops.fiveWeapons = unique(drops.fiveWeapons.concat(featured.fiveWeapons));
+          drops.fourWeapons = unique(drops.fourWeapons.concat(featured.fourWeapons));
+        }
+        return form.key === 'weapon' ? { drops: drops, featured: featured } : { drops: drops };
+      }
+
+      function refreshDraftTargets(form, preferred) {
+        if (!form.target) return;
+        var available = form.source?.value === 'none' ? null : draftPoolConfig(form);
+        var eligible = WishEngine.targetOptions(form.key, available);
+        var target = eligible.includes(preferred) ? preferred : '';
+        var choices = eligible.map(function (itemId) { return [itemId, WishCatalog.findItem(itemId).name]; });
+        selectOptions(form.target, [['', '未定轨']].concat(choices), target);
+        form.target.disabled = !eligible.length;
+        form.fate.disabled = !target;
+        if (target !== preferred || !target) form.fate.value = 0;
+      }
+
+      function loadPoolForm(form, banner) {
+        refreshPoolFields(form, banner);
+        form.fieldset.disabled = Boolean(form.source && form.source.value !== 'custom');
+        form.fieldset.hidden = form.source?.value === 'none';
+      }
+
+      function numberSetting(maximum) {
+        var input = wishElement('input');
+        input.type = 'number';
+        input.min = 0;
+        input.step = 1;
+        input.max = maximum;
+        input.inputMode = 'numeric';
+        input.required = true;
+        return input;
+      }
+
+      function setupPoolSettings() {
+        ['weapon', 'chronicled', 'standard'].forEach(function (key) {
+          var panel = id('settings-panel-' + key);
+          var form = { key: key, groups: [], fields: {} };
+          poolForms[key] = form;
+          panel.append(settingsHeading('卡池配置'));
+          if (key === 'chronicled') {
+            form.source = wishElement('select');
+            panel.append(fieldLabel('集录卡池', form.source));
+            form.source.addEventListener('change', function () {
+              if (form.source.value === 'preset') loadPoolForm(form, activeChronicled() || WishBanners.current.standard);
+              else {
+                form.fieldset.disabled = form.source.value !== 'custom';
+                form.fieldset.hidden = form.source.value === 'none';
+              }
+              form.fate.value = 0;
+              refreshDraftTargets(form, '');
+            });
+          } else {
+            panel.append(wishButton('secondary-button settings-restore', '恢复默认卡池', function () {
+              loadPoolForm(form, WishBanners.current[key]);
+              if (form.fate) form.fate.value = 0;
+              refreshDraftTargets(form, '');
+            }));
+          }
+          var fieldset = wishElement('fieldset', 'settings-fieldset');
+          fieldset.setAttribute('aria-label', '卡池名单');
+          form.fieldset = fieldset;
+          fieldset.append(wishElement('p', 'settings-pool-help', '可多选。电脑上按住 Ctrl 或 ⌘ 选择多项。'));
+          var fields = wishElement('div', 'settings-page-fields');
+          function addGroup(section, group, text) {
+            var select = wishElement('select');
+            select.multiple = true;
+            select.size = 5;
+            form.groups.push({ section: section, key: group, select: select });
+            var label = fieldLabel(text, select);
+            if (key === 'chronicled' && (group === 'fiveCharacters' || group === 'fiveWeapons')) {
+              var actions = wishElement('div', 'settings-drop-group');
+              var clear = wishButton('secondary-button settings-clear', '清空' + poolSchemas[group][0], function () {
+                setMultipleValue(select, []);
+                refreshDraftTargets(form, form.target.value);
+              });
+              actions.append(label, clear);
+              fields.append(actions);
+            } else fields.append(label);
+            select.addEventListener('change', function () { refreshDraftTargets(form, form.target?.value); });
+          }
+          if (key === 'weapon') {
+            addGroup('featured', 'fiveWeapons', '五星 UP 武器');
+            addGroup('featured', 'fourWeapons', '四星 UP 武器');
+          }
+          Object.keys(poolSchemas).forEach(function (group) {
+            if (key === 'weapon' && group === 'fiveCharacters') return;
+            addGroup('drops', group, poolSchemas[group][0] + '掉落名单');
+          });
+          fieldset.append(fields);
+          panel.append(fieldset);
+
+          var reset = wishElement('div', 'save-reset-zone');
+          var description = wishElement('div');
+          description.append(wishElement('b', '', '本池数据重置'), wishElement('p', '',
+            '清除本池保底、累计统计、获得记录和返还，保留卡池配置。清除的物品将从全账号持有量扣除。'));
+          var resetButton = wishButton('danger-button', '重置本池', function () { resetRecord(key); });
+          reset.append(description, resetButton);
+          panel.append(reset);
+
+          var starting = wishElement('section', 'settings-block');
+          starting.append(settingsHeading('起始状态自定义'));
+          var inputs = wishElement('div', 'settings-page-fields');
+          form.fields.fivePity = numberSetting(key === 'weapon' ? 79 : 89);
+          form.fields.fourPity = numberSetting(99);
+          inputs.append(fieldLabel('起始五星水位', form.fields.fivePity), fieldLabel('起始四星水位', form.fields.fourPity));
+          if (key === 'weapon') {
+            [['guaranteed5', '下一五星必为当期 UP'], ['guaranteed4', '下一四星必为当期 UP']].forEach(function (entry) {
+              var input = wishElement('input');
+              input.type = 'checkbox';
+              form.fields[entry[0]] = input;
+              inputs.append(fieldLabel(entry[1], input, 'field settings-check'));
+            });
+          }
+          if (key !== 'standard') {
+            form.target = wishElement('select');
+            form.fate = numberSetting(1);
+            form.target.addEventListener('change', function () { form.fate.value = 0; form.fate.disabled = !form.target.value; });
+            inputs.append(fieldLabel('定轨目标', form.target), fieldLabel('起始命定值', form.fate));
+          }
+          starting.append(inputs);
+          panel.append(starting);
+        });
+      }
+
+      function syncPoolSettings() {
+        Object.values(poolForms).forEach(function (form) {
+          var pool = save.modes[form.key];
+          var banner = playablePool(form.key);
+          if (form.source) {
+            var preset = activeChronicled();
+            var choices = [['none', '未启用'], ['custom', '启用自定义集录']];
+            if (preset) choices.unshift(['preset', '当期集录 · ' + preset.name]);
+            selectOptions(form.source, choices, banner ? (banner.custom ? 'custom' : 'preset') : 'none');
+          }
+          loadPoolForm(form, banner || pool.config || WishBanners.current.standard);
+          Object.entries(form.fields).forEach(function (entry) {
+            if (entry[1].type === 'checkbox') entry[1].checked = pool.state[entry[0]];
+            else entry[1].value = pool.state[entry[0]];
+          });
+          if (form.target) {
+            refreshDraftTargets(form, banner ? pool.targetId : '');
+            form.fate.value = form.target.value ? pool.state.fatePoints : 0;
+          }
+        });
+      }
+
+      function sameLists(first, second) {
+        return Object.keys(first).every(function (field) {
+          var other = second[field];
+          return first[field].length === other?.length && first[field].every(function (value) { return other.includes(value); });
+        });
+      }
+
+      function readPoolSettings(account, form) {
+        var key = form.key;
+        var previous = account.modes[key];
+        var draft = draftPoolConfig(form);
+        var published = key === 'chronicled' ? activeChronicled() : WishBanners.current[key];
+        var nextBanner;
+        if (form.source?.value === 'none') nextBanner = null;
+        else if (form.source?.value === 'preset') {
+          if (!published) throw new Error('当期集录已结束，请启用自定义卡池。');
+          nextBanner = published;
+        } else if (!form.source && sameLists(draft.drops, published.drops) &&
+            (!draft.featured || sameLists(draft.featured, published.featured))) nextBanner = published;
+        else {
+          if (key === 'weapon' && (draft.featured.fiveWeapons.length !== 2 || draft.featured.fourWeapons.length !== 5)) {
+            throw new Error('请选择两把五星 UP 武器和五把四星 UP 武器。');
+          }
+          nextBanner = { ...draft, id: 'custom-' + key, name: '自定义' + modeLabels[key], custom: true };
+        }
+
+        var next = WishSession.setBanner(account, key, nextBanner?.id ?? null, nextBanner);
+        var inputs = {};
+        Object.entries(form.fields).forEach(function (entry) {
+          if (!entry[1].checkValidity()) throw new Error('请填写范围内的起始水位。');
+          inputs[entry[0]] = entry[1].type === 'checkbox' ? entry[1].checked : Number(entry[1].value);
+        });
+        if (form.target) {
+          var target = nextBanner && form.target.value ? form.target.value : null;
+          if (!form.fate.checkValidity()) throw new Error('起始命定值只能为 0 或 1。');
+          var points = Number(form.fate.value);
+          if (previous.bannerId !== next.modes[key].bannerId && target === previous.targetId && points === previous.state.fatePoints) points = 0;
+          next = WishSession.setTarget(next, key, target);
+          inputs.fatePoints = points;
+        }
+        return WishSession.setStartingState(next, key, inputs);
       }
 
       function selectSettingsPage(name, moveFocus) {
@@ -3565,9 +2609,6 @@
         });
         var content = document.querySelector('.settings-content');
         if (content) content.scrollTop = 0;
-        id('settings-save').hidden = name === 'save';
-        id('settings-cancel').textContent = name === 'save' ? '关闭' : '取消';
-        id('settings-footer-note').textContent = name === 'save' ? '导入导出使用已保存的数据。' : '所有分类的修改统一保存。';
       }
 
       function setupWorkspaceNavigation() {
@@ -3592,97 +2633,32 @@
         }
         updateSettingsOrientation();
         mobileSettings.addEventListener('change', updateSettingsOrientation);
-        bindTabs('[data-planning-mode]', function (selected, focus) {
-          var mode = selected.dataset.planningMode;
-          document.querySelectorAll('[data-planning-mode]').forEach(function (tab) {
-            var active = tab === selected;
-            tab.setAttribute('aria-selected', String(active));
-            tab.tabIndex = active ? 0 : -1;
-            id(tab.getAttribute('aria-controls')).hidden = !active;
-          });
-          document.querySelectorAll('[data-single-only]').forEach(function (field) { field.hidden = mode !== 'single'; });
-          document.querySelector('.planning-state-grid').classList.toggle('multi-state', mode === 'multi');
-          if (focus) selected.focus();
+        ['settings-modal', 'records-modal'].forEach(function (modalId) {
+          id(modalId).addEventListener('keydown', trapModalFocus);
         });
-        id('planning-sync').addEventListener('click', function () { syncPredictionState(); showToast('已使用当前祈愿的保底状态'); });
-        // Keep keyboard focus within the settings dialog while it is open.
-        id('settings-modal').addEventListener('keydown', function (event) {
+        function trapModalFocus(event) {
           if (event.key !== 'Tab') return;
-          var controls = Array.from(this.querySelectorAll('button, input, select, a[href], [tabindex="0"]')).filter(function (el) {
+          var controls = Array.from(this.querySelectorAll('button, input, select, summary, a[href], [tabindex="0"]')).filter(function (el) {
             return !el.disabled && el.tabIndex >= 0 && el.getClientRects().length;
           });
           var first = controls[0], last = controls[controls.length - 1];
           if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
           if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-        });
+        }
       }
 
-      setupWorkspaceNavigation();
-
-      setupExtensions();
-      function setupExtensions() {
-        var plannerWorker = null;
-        function stopPlanner(message) {
-          if (plannerWorker) plannerWorker.terminate();
-          plannerWorker = null;
-          id('planner-start').disabled = false;
-          id('planner-cancel').disabled = true;
-          id('planner-cancel').hidden = true;
-          id('planner-placeholder').hidden = !id('planner-result').hidden;
-          id('planner-progress').hidden = true;
-          id('planner-status').textContent = message;
-        }
-        id('planner-cancel').addEventListener('click', function () { stopPlanner('已取消本次计算，可以调整参数重新开始。'); });
-        id('planner-start').addEventListener('click', function () {
-          var copiesInput = id('planner-copies'), budgetInput = id('planner-budget');
-          if (!copiesInput.reportValidity() || !budgetInput.reportValidity()) return;
-          var copies = Number(copiesInput.value), budget = Number(budgetInput.value), runs = Number(id('planner-runs').value);
-          if (!Number.isInteger(copies) || copies < 1 || copies > 14 || !Number.isInteger(budget) || budget < 0 || budget > 10000) { showToast('请填写有效的整数目标与预算'); return; }
-          id('planner-result').hidden = true;
-          id('planner-placeholder').hidden = true;
-          try { plannerWorker = new Worker(new URL('./planner-worker.js', new URL('js/app.js', document.baseURI))); }
-          catch (e) { stopPlanner('浏览器无法启动后台计算，请通过在线站点访问。'); return; }
-          id('planner-start').disabled = true;
-          id('planner-cancel').disabled = false;
-          id('planner-cancel').hidden = false;
-          id('planner-progress').hidden = false;
-          id('planner-progress').value = 0;
-          id('planner-status').textContent = '正在后台计算，页面可以继续使用…';
-          plannerWorker.onerror = function () { stopPlanner('计算未能完成，请刷新页面后重试。'); };
-          var settingsSnapshot = getPredictionSettings();
-          plannerWorker.onmessage = function (event) {
-            var result = event.data;
-            if (result.error) { stopPlanner('计算参数无效，请调整后重试。'); return; }
-            if (!result.done) { id('planner-progress').value = result.progress; return; }
-            var cards = document.createElement('div'); cards.className = 'prediction-summary planner-summary';
-            [['预算内成功率', (result.rate * 100).toFixed(2) + '%', '预算 ' + budget + ' 抽'], ['50% 所需预算', result.q50 + ' 抽', result.q50 * 160 + ' 原石等值'], ['90% 所需预算', result.q90 + ' 抽', result.q90 * 160 + ' 原石等值'], ['95% 所需预算', result.q95 + ' 抽', result.q95 * 160 + ' 原石等值']].forEach(function (entry) {
-              var card = document.createElement('article'); var label = document.createElement('span'); label.textContent = entry[0];
-              var value = document.createElement('strong'); value.textContent = entry[1]; var detail = document.createElement('small'); detail.textContent = entry[2];
-              card.append(label, value, detail); cards.append(card);
-            });
-            var note = document.createElement('p'); note.className = 'planning-result-detail';
-            note.textContent = '初始五星垫数 ' + settingsSnapshot.fivePity + '，' + (settingsSnapshot.guaranteed5 ? '大保底' : '小保底') + '，连续歪 ' + settingsSnapshot.radianceLosses + ' 次。目标：额外 ' + copies + ' 个 UP。平均需要 ' + result.mean.toFixed(1) + ' 抽；当前预算距 90% 档位还差 ' + Math.max(0, result.q90 - budget) + ' 抽。成功率约有 ±' + (result.margin * 100).toFixed(2) + ' 个百分点的 95% 抽样误差，未包含概率模型本身的误差。';
-            id('planner-result').replaceChildren(cards, note); id('planner-result').hidden = false;
-            stopPlanner('已完成 ' + runs.toLocaleString() + ' 次独立模拟。修改输入后需重新计算。');
-          };
-          plannerWorker.postMessage({ copies: copies, budget: budget, runs: runs, settings: settingsSnapshot });
-        });
+      function bindSaveEvents() {
         id('backup-export').addEventListener('click', function () {
-          downloadSave({ format: 'teyvat-wish-save', version: 1, exportedAt: new Date().toISOString(), data: { config: config, state: wishState, catalogs: catalogs, elements: elementMap } });
+          downloadSave(WishSession.exportSave(currentSave()));
           id('backup-status').textContent = '已导出存档。请保留此文件，用于跨域名或跨设备恢复。';
         });
         id('backup-import').addEventListener('change', async function (event) {
           var file = event.target.files[0]; if (!file) return;
           try {
             if (file.size > 5 * 1024 * 1024) throw new Error('存档超过 5 MB 限制');
-            var envelope = JSON.parse(await file.text());
-            if (envelope.format && (envelope.format !== 'teyvat-wish-save' || envelope.version !== 1)) throw new Error('不支持的存档格式或版本');
-            var saved = envelope.format ? envelope.data : envelope;
-            if (!saved || !saved.state || !saved.config || !saved.catalogs || typeof saved.state !== 'object' || typeof saved.config !== 'object') throw new Error('文件缺少祈愿状态、配置或自定义列表');
-            var numericKeys = Object.keys(DEFAULT_STATE).filter(function (key) { return typeof DEFAULT_STATE[key] === 'number'; });
-            numericKeys.forEach(function (key) { if (saved.state[key] !== undefined && (typeof saved.state[key] !== 'number' || !Number.isFinite(saved.state[key]) || saved.state[key] < 0)) throw new Error('存档含无效数值'); });
-            if (!confirm('导入会覆盖当前保底、累计统计和配置。建议先导出当前存档。确定导入？')) return;
-            var previous = localStorage.getItem(STORAGE_KEY);
+            var saved = WishSession.readSave(JSON.parse(await file.text()));
+            if (!confirm('导入会覆盖四种祈愿的保底、累计统计、配置和获得记录。建议先导出当前存档。确定导入？')) return;
+            var previous = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
             if (previous) localStorage.setItem(STORAGE_KEY + '-before-import', previous);
             localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
             location.reload();
@@ -3697,13 +2673,27 @@
       }
 
       loadData();
+      ['weapon', 'standard'].forEach(function (key) {
+        var preset = WishBanners.current[key];
+        if (!save.modes[key].config.custom) save = WishSession.setBanner(save, key, preset.id, preset);
+      });
+      var publishedChronicled = activeChronicled();
+      if (publishedChronicled && save.modes.chronicled.bannerId === publishedChronicled.id && !save.modes.chronicled.config?.custom) {
+        save = WishSession.setBanner(save, 'chronicled', publishedChronicled.id, publishedChronicled);
+      }
       setupCurrentBanners();
       setupSelectionPreviews();
+      setupPoolSettings();
+      setupWorkspaceNavigation();
+      selectOptions(id('catalog-item-weapon-type'), [['', '请选择武器类型']].concat(
+        WishCatalog.weaponTypes.map(function (type) { return [type, type]; })
+      ), '');
       populateSettings(catalogs);
       updateSelectionPreviews();
       bindEvents();
+      bindSaveEvents();
       id('settings-modal').addEventListener('click', function () { window.setTimeout(updateSelectionPreviews, 0); });
-      renderState();
-      renderEmpty();
+      var restoredMode;
+      try { restoredMode = localStorage.getItem(STORAGE_KEY + '-mode'); } catch (error) { /* Browser storage can be unavailable. */ }
+      switchWishMode(Object.prototype.hasOwnProperty.call(modeLabels, restoredMode) ? restoredMode : 'character', false);
     }());
-  

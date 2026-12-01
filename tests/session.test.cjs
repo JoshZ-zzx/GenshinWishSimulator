@@ -1,0 +1,204 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { current, createCharacterConfig } = require('../data/banners.js');
+const { getItem } = require('../data/catalog.js');
+const session = require('../js/session.js');
+
+const midPhase = Date.parse('2026-12-01T12:00:00+08:00');
+const fresh = () => session.createSave(current, midPhase);
+
+function withState(save, key, patch) {
+  return {
+    ...save,
+    modes: { ...save.modes, [key]: { ...save.modes[key], state: { ...save.modes[key].state, ...patch } } }
+  };
+}
+
+function draw(save, key, rolls, count = 1) {
+  let index = 0;
+  const result = session.draw(save, key, count, () => {
+    assert.ok(index < rolls.length, 'used an unexpected random number');
+    return rolls[index++];
+  });
+  assert.equal(index, rolls.length);
+  return result;
+}
+
+const [weaponTarget, otherWeapon] = current.weapon.featured.fiveWeapons;
+const [chronicledTarget, chronicledOther] = current.chronicled.drops.fiveCharacters;
+
+test('custom starting state changes only the chosen pool and requires a target for Fate Points', () => {
+  const original = fresh();
+  const untracked = session.setStartingState(original, 'weapon', { fivePity: 79, fourPity: 9, guaranteed4: true, fatePoints: 1 });
+  assert.equal(untracked.modes.weapon.state.fatePoints, 0);
+  assert.equal(untracked.modes.weapon.state.guaranteed4, true);
+  assert.equal(untracked.modes.standard, original.modes.standard);
+  assert.equal(original.modes.weapon.state.fivePity, 0);
+
+  const tracked = session.setTarget(untracked, 'weapon', weaponTarget);
+  const resumed = session.setStartingState(tracked, 'weapon', { fatePoints: 1 });
+  const result = draw(resumed, 'weapon', [.9999]);
+  assert.equal(result.results[0].itemId, weaponTarget);
+  assert.equal(result.save.modes.weapon.state.fatePoints, 0);
+  assert.equal(result.save.modes.weapon.state.fourPity, 10);
+});
+
+test('another featured weapon counts as featured and still earns a Fate Point for the tracked target', () => {
+  let save = session.setTarget(fresh(), 'weapon', weaponTarget);
+  save = withState(save, 'weapon', { fivePity: 79, fourPity: 9 });
+  const first = draw(save, 'weapon', [.9999, .1, .9]);
+  assert.equal(first.results[0].itemId, otherWeapon);
+  assert.equal(first.results[0].isFeatured, true);
+  assert.equal(first.results[0].isUp, false);
+  assert.equal(first.save.modes.weapon.state.guaranteed5, false);
+  assert.equal(first.save.modes.weapon.state.fatePoints, 1);
+  assert.equal(first.save.modes.weapon.state.fourPity, 10);
+  assert.equal(first.save.modes.weapon.rewards.starglitter, 10);
+  assert.equal(save.modes.weapon.state.fatePoints, 0);
+
+  const next = draw(first.save, 'weapon', [.001]);
+  assert.equal(next.results[0].itemId, weaponTarget);
+  assert.equal(next.save.modes.weapon.state.fatePoints, 0);
+  const stats = session.getStatistics(next.save, 'weapon');
+  assert.equal(stats.lastUpPulls, 2);
+  assert.equal(stats.averageUpPulls, 2);
+  assert.equal(stats.averageFivePity, 40.5);
+  assert.equal(stats.upRate, .5);
+  assert.equal(stats.offBannerRate, .5);
+});
+
+test('weapon pool UP guarantees are independent of the chosen target and survive a phase change', () => {
+  let save = session.setTarget(fresh(), 'weapon', weaponTarget);
+  save = withState(save, 'weapon', { fivePity: 79, fourPity: 5, guaranteed4: true });
+  const loss = draw(save, 'weapon', [.9999, .9, .1]);
+  assert.equal(loss.results[0].isFeatured, false);
+  assert.equal(loss.save.modes.weapon.state.guaranteed5, true);
+  assert.equal(loss.save.modes.weapon.state.fatePoints, 1);
+  const changed = session.setBanner(loss.save, 'weapon', 'test-next-weapon', current.weapon);
+  assert.equal(changed.modes.weapon.targetId, null);
+  assert.deepEqual(changed.modes.weapon.state, { ...loss.save.modes.weapon.state, fatePoints: 0, upCyclePulls: 0 });
+  const next = draw(changed, 'weapon', [.001, .9]);
+  assert.equal(next.results[0].itemId, otherWeapon);
+  assert.equal(next.results[0].isUp, true);
+  assert.equal(next.save.modes.weapon.state.guaranteed5, false);
+  assert.equal(next.save.modes.weapon.state.fatePoints, 0);
+  assert.equal(next.save.modes.weapon.state.guaranteed4, true);
+
+  let withoutPath = draw(withState(fresh(), 'weapon', { fourPity: 9 }), 'weapon', [.5, .9, .1, .1]);
+  assert.equal(withoutPath.results[0].type, '角色');
+  assert.equal(withoutPath.save.modes.weapon.state.guaranteed4, true);
+  withoutPath = draw(withState(withoutPath.save, 'weapon', { fourPity: 9 }), 'weapon', [.5, .1]);
+  assert.equal(withoutPath.results[0].itemId, current.weapon.featured.fourWeapons[0]);
+  assert.equal(withoutPath.save.modes.weapon.state.guaranteed4, false);
+});
+
+test('Chronicled Wish requires valid path selection, limits five stars to that category and clears points on change', () => {
+  const start = fresh();
+  let used = false;
+  assert.throws(() => session.draw(start, 'chronicled', 1, () => { used = true; return 0; }), /定轨/);
+  assert.equal(used, false);
+  assert.throws(() => session.setTarget(start, 'chronicled', weaponTarget), /不在当前卡池/);
+  let save = session.setTarget(start, 'chronicled', chronicledTarget);
+  const loss = draw(save, 'chronicled', [.001, .9, .1]);
+  assert.equal(loss.results[0].itemId, chronicledOther);
+  assert.equal(loss.save.modes.chronicled.state.fatePoints, 1);
+  assert.equal(session.setTarget(loss.save, 'chronicled', chronicledTarget), loss.save);
+  const guarantee = draw(loss.save, 'chronicled', [.001]);
+  assert.equal(guarantee.results[0].itemId, chronicledTarget);
+  assert.equal(guarantee.save.modes.chronicled.state.fatePoints, 0);
+
+  const target = current.chronicled.drops.fiveWeapons[0];
+  save = session.setTarget(withState(loss.save, 'chronicled', { fivePity: 45, fourPity: 4 }), 'chronicled', target);
+  assert.deepEqual([save.modes.chronicled.state.fivePity, save.modes.chronicled.state.fourPity, save.modes.chronicled.state.fatePoints], [45, 4, 0]);
+  const weapon = draw(save, 'chronicled', [.001, .9, .1]);
+  assert.equal(weapon.results[0].itemId, current.chronicled.drops.fiveWeapons[1]);
+  const rollover = session.setBanner(weapon.save, 'chronicled', 'test-next-chronicled', current.chronicled);
+  assert.equal(rollover.modes.chronicled.targetId, null);
+  assert.deepEqual(rollover.modes.chronicled.state, { ...weapon.save.modes.chronicled.state, fatePoints: 0, upCyclePulls: 0 });
+  assert.equal(session.createSave(current, Date.parse(current.endsAt)).modes.chronicled.config, null);
+});
+
+test('standard wishes track their own pity without UP and award an eighth five-star character across pools', () => {
+  const wishedId = current.standard.drops.fiveCharacters[0];
+  const name = getItem('琴').name;
+  assert.equal(wishedId, getItem(name).id);
+  let save = fresh();
+  const config = { ...createCharacterConfig(current.character[0]), up5: name };
+  save = session.setBanner(save, 'character', 'test-custom', config);
+  for (let count = 0; count < 7; count += 1) {
+    save = draw(withState(save, 'character', { guaranteed5: true }), 'character', [.001]).save;
+  }
+  assert.equal(save.modes.character.rewards.starglitter, 60);
+  const standard = draw(withState(save, 'standard', { fivePity: 89 }), 'standard', [.9999, .1, .1]);
+  assert.equal(standard.results[0].itemId, wishedId);
+  assert.deepEqual(standard.results[0].rewards, { stardust: 0, starglitter: 25, masterlessStellaFortuna: 1 });
+  assert.equal(session.ownedCount(standard.save, wishedId), 8);
+  assert.equal(standard.save.modes.character.rewards.starglitter, 60);
+  assert.equal(standard.save.modes.standard.state.fivePity, 0);
+  assert.equal(session.getStatistics(standard.save, 'standard').upRate, null);
+  assert.equal(session.getStatistics(standard.save, 'standard').upCyclePulls, 0);
+
+  const reset = session.resetMode(standard.save, 'character');
+  assert.equal(session.ownedCount(reset, wishedId), 1);
+  assert.equal(reset.modes.standard.rewards.masterlessStellaFortuna, 1);
+  assert.deepEqual(reset.modes.character.config, config);
+  assert.equal(reset.modes.character.state.total, 0);
+  assert.deepEqual(reset.modes.character.obtained, {});
+});
+
+test('ten pulls settle in order and a failed batch cannot mutate the original save', () => {
+  const save = fresh();
+  const rolls = Array.from({ length: 9 }, () => [.9, .1]).flat();
+  rolls.push(.9, .1, .1);
+  const batch = draw(save, 'standard', rolls, 10);
+  assert.deepEqual(batch.results.map(item => item.rarity), [3, 3, 3, 3, 3, 3, 3, 3, 3, 4]);
+  assert.equal(batch.save.modes.standard.rewards.stardust, 135);
+  assert.equal(batch.save.modes.standard.state.fourPity, 0);
+  assert.equal(save.modes.standard.state.total, 0);
+  let used = 0;
+  assert.throws(() => session.draw(save, 'standard', 10, () => {
+    if (used++ === 5) throw new Error('interrupted');
+    return .9;
+  }), /interrupted/);
+  assert.equal(save.modes.standard.state.total, 0);
+  assert.deepEqual(save.modes.standard.obtained, {});
+});
+
+test('v1 migration preserves names, catalogs and summary; v2 restores all four modes and records', () => {
+  const original = { config: { ...createCharacterConfig(current.character[0]), up5: '自定义五星' },
+    state: { fivePity: 75, guaranteed5: true, total: 138 }, catalogs: { limitedFive: ['自定义五星'] },
+    weaponTypes: { 自定义武器: '双手剑' } };
+  let save = session.readSave({ format: 'teyvat-wish-save', version: 1, data: original }, current, midPhase);
+  assert.deepEqual(save.modes.character.config, original.config);
+  assert.deepEqual(save.catalogs, original.catalogs);
+  assert.equal(save.modes.character.state.upCyclePulls, 75);
+  assert.deepEqual(save.modes.character.obtained, {});
+  save = draw(save, 'character', [.001]).save;
+  save = draw(session.setTarget(save, 'weapon', weaponTarget), 'weapon', [.001, .1, .9]).save;
+  save = draw(session.setTarget(save, 'chronicled', chronicledTarget), 'chronicled', [.001, .1]).save;
+  save = draw(save, 'standard', [.99, .1]).save;
+  const envelope = JSON.parse(JSON.stringify(session.exportSave(save, new Date(midPhase))));
+  const imported = session.readSave(envelope, current, midPhase);
+  assert.deepEqual(imported, save);
+  assert.equal(imported.weaponTypes.自定义武器, '双手剑');
+  assert.equal(session.ownedCount(imported, 'custom:character:5:自定义五星'), 1);
+  assert.equal(imported.modes.weapon.state.fatePoints, 1);
+  delete envelope.data.modes.weapon;
+  assert.throws(() => session.readSave(envelope), /缺少/);
+});
+
+test('a custom Chronicled pool using a preview character resumes with the registered identity', () => {
+  const save = fresh();
+  const mode = save.modes.chronicled;
+  const previousId = 'custom:character:5:安娜斯塔夏';
+  mode.config = { ...mode.config, custom: true, drops: { ...mode.config.drops, fiveCharacters: [previousId] } };
+  mode.targetId = previousId;
+  mode.state.fatePoints = 1;
+  mode.obtained = { [previousId]: { count: 2 } };
+  const restored = session.readSave(save, current, midPhase);
+  const id = getItem('安娜丝塔夏').id;
+  assert.equal(restored.modes.chronicled.targetId, id);
+  assert.equal(restored.modes.chronicled.state.fatePoints, 1);
+  assert.equal(session.ownedCount(restored, id), 2);
+  assert.equal(draw(restored, 'chronicled', [.001]).results[0].itemId, id);
+});

@@ -1,180 +1,373 @@
-      var LIMITED_FIVE = [
-        "米提亚",
-        "薇斯纳",
-        "沃雅妮莎",
-        "奥黛塔",
-        "桑多涅",
-        "洛恩",
-        "尼可",
-        "莉奈娅",
-        "法尔伽",
-        "兹白",
-        "哥伦比娅",
-        "杜林",
-        "奈芙尔",
-        "菲林斯",
-        "菈乌玛",
-        "伊涅芙",
-        "丝柯克",
-        "爱可菲",
-        "瓦雷莎",
-        "玛薇卡",
-        "茜特菈莉",
-        "阿蕾奇诺",
-        "希诺宁",
-        "恰斯卡",
-        "玛拉妮",
-        "基尼奇",
-        "艾梅莉埃",
-        "克洛琳德",
-        "希格雯",
-        "千织",
-        "闲云",
-        "那维莱特",
-        "莱欧斯利",
-        "芙宁娜",
-        "娜维娅",
-        "林尼",
-        "白术",
-        "流浪者",
-        "艾尔海森",
-        "纳西妲",
-        "妮露",
-        "赛诺",
-        "夜兰",
-        "神里绫人",
-        "八重神子",
-        "申鹤",
-        "荒泷一斗",
-        "珊瑚宫心海",
-        "雷电将军",
-        "宵宫",
-        "神里绫华",
-        "枫原万叶",
-        "优菈",
-        "胡桃",
-        "魈",
-        "甘雨",
-        "阿贝多",
-        "钟离",
-        "达达利亚",
-        "可莉",
-        "温迪"
-      ];
+var WishCatalog = (function () {
+  "use strict";
 
-      var STANDARD_FIVE = [
-        "琴",
-        "迪卢克",
-        "莫娜",
-        "七七",
-        "刻晴",
-        "提纳里",
-        "迪希雅",
-        "梦见月瑞希"
-      ];
+  // The numeric keys are the game's character and weapon IDs.
+  // https://github.com/theBowja/genshin-db
+  var itemsById = Object.create(null);
+  var itemsByName = Object.create(null);
+  // The first two digits of a weapon's game ID identify its class.
+  var weaponTypeByPrefix = { 11: "单手剑", 12: "双手剑", 13: "长柄武器", 14: "法器", 15: "弓" };
 
-      var FOUR_CHARACTERS = [
-        "瓦列里",
-        "阿罗夏",
-        "布伦妮",
-        "叶洛亚",
-        "雅珂达",
-        "爱诺",
-        "伊法",
-        "塔利雅",
-        "伊安珊",
-        "蓝砚",
-        "欧洛伦",
-        "卡齐娜",
-        "赛索斯",
-        "夏沃蕾",
-        "嘉明",
-        "夏洛蒂",
-        "菲米尼",
-        "琳妮特",
-        "绮良良",
-        "卡维",
-        "米卡",
-        "瑶瑶",
-        "珐露珊",
-        "莱依拉",
-        "坎蒂丝",
-        "多莉",
-        "柯莱",
-        "鹿野院平藏",
-        "久岐忍",
-        "云堇",
-        "五郎",
-        "九条裟罗",
-        "早柚",
-        "托马",
-        "烟绯",
-        "罗莎莉亚",
-        "辛焱",
-        "迪奥娜",
-        "砂糖",
-        "重云",
-        "诺艾尔",
-        "班尼特",
-        "菲谢尔",
-        "凝光",
-        "行秋",
-        "北斗",
-        "香菱",
-        "雷泽",
-        "芭芭拉"
-      ];
+  function addItems(type, rarity, entries) {
+    return entries.map(function (entry) {
+      var id = type + ":" + entry[0];
+      var name = entry[1];
+      var item = { id: id, name: name, type: type, rarity: rarity };
+      if (type === "weapon") item.weaponType = weaponTypeByPrefix[String(entry[0]).slice(0, 2)];
+      Object.freeze(item);
+      if (itemsById[id] || itemsByName[name]) throw new Error("Duplicate catalog item: " + id + " " + name);
+      itemsById[id] = item;
+      itemsByName[name] = item;
+      return name;
+    });
+  }
 
-      var FOUR_WEAPONS = [
-        "匣里龙吟",
-        "西风剑",
-        "祭礼剑",
-        "笛剑",
-        "雨裁",
-        "西风大剑",
-        "祭礼大剑",
-        "钟剑",
-        "匣里灭辰",
-        "西风长枪",
-        "昭心",
-        "西风秘典",
-        "祭礼残章",
-        "流浪乐章",
-        "弓藏",
-        "西风猎弓",
-        "祭礼弓",
-        "绝弦"
-      ];
+  var previewFiveCharacters = addItems("character", 5, [
+    [10000149, "安娜丝塔夏"],
+    [10000147, "达妮卡"]
+  ]);
+  var limitedFive = previewFiveCharacters.concat(addItems("character", 5, [
+    [10000136, "米提亚"],
+    [10000143, "薇斯纳"],
+    [10000140, "沃雅妮莎"],
+    [10000150, "奥黛塔"],
+    [10000133, "桑多涅"],
+    [10000129, "洛恩"],
+    [10000131, "尼可"],
+    [10000130, "莉奈娅"],
+    [10000128, "法尔伽"],
+    [10000126, "兹白"],
+    [10000125, "哥伦比娅"],
+    [10000123, "杜林"],
+    [10000122, "奈芙尔"],
+    [10000120, "菲林斯"],
+    [10000119, "菈乌玛"],
+    [10000116, "伊涅芙"],
+    [10000114, "丝柯克"],
+    [10000112, "爱可菲"],
+    [10000111, "瓦雷莎"],
+    [10000106, "玛薇卡"],
+    [10000107, "茜特菈莉"],
+    [10000096, "阿蕾奇诺"],
+    [10000103, "希诺宁"],
+    [10000104, "恰斯卡"],
+    [10000102, "玛拉妮"],
+    [10000101, "基尼奇"],
+    [10000099, "艾梅莉埃"],
+    [10000098, "克洛琳德"],
+    [10000095, "希格雯"],
+    [10000094, "千织"],
+    [10000093, "闲云"],
+    [10000087, "那维莱特"],
+    [10000086, "莱欧斯利"],
+    [10000089, "芙宁娜"],
+    [10000091, "娜维娅"],
+    [10000084, "林尼"],
+    [10000082, "白术"],
+    [10000075, "流浪者"],
+    [10000078, "艾尔海森"],
+    [10000073, "纳西妲"],
+    [10000070, "妮露"],
+    [10000071, "赛诺"],
+    [10000060, "夜兰"],
+    [10000066, "神里绫人"],
+    [10000058, "八重神子"],
+    [10000063, "申鹤"],
+    [10000057, "荒泷一斗"],
+    [10000054, "珊瑚宫心海"],
+    [10000052, "雷电将军"],
+    [10000049, "宵宫"],
+    [10000002, "神里绫华"],
+    [10000047, "枫原万叶"],
+    [10000051, "优菈"],
+    [10000046, "胡桃"],
+    [10000026, "魈"],
+    [10000037, "甘雨"],
+    [10000038, "阿贝多"],
+    [10000030, "钟离"],
+    [10000033, "达达利亚"],
+    [10000029, "可莉"],
+    [10000022, "温迪"]
+  ]));
 
-      var THREE_WEAPONS = [
-        "冷刃",
-        "黎明神剑",
-        "飞天御剑",
-        "以理服人",
-        "沐浴龙血的剑",
-        "铁影阔剑",
-        "黑缨枪",
-        "翡玉法球",
-        "讨龙英杰谭",
-        "魔导绪论",
-        "弹弓",
-        "神射手之誓",
-        "鸦羽弓"
-      ];
+  var standardFive = addItems("character", 5, [
+    [10000003, "琴"],
+    [10000016, "迪卢克"],
+    [10000041, "莫娜"],
+    [10000035, "七七"],
+    [10000042, "刻晴"],
+    [10000069, "提纳里"],
+    [10000079, "迪希雅"],
+    [10000109, "梦见月瑞希"]
+  ]);
 
-      var DEFAULT_CATALOGS = {
-        limitedFive: LIMITED_FIVE.slice(),
-        standardFive: STANDARD_FIVE.slice(),
-        fourCharacters:
-          FOUR_CHARACTERS.slice(),
-        fourWeapons: FOUR_WEAPONS.slice(),
-        threeWeapons: THREE_WEAPONS.slice()
-      };
+  var fourCharacters = addItems("character", 4, [
+    [10000137, "瓦列里"],
+    [10000148, "阿罗夏"],
+    [10000132, "布伦妮"],
+    [10000127, "叶洛亚"],
+    [10000124, "雅珂达"],
+    [10000121, "爱诺"],
+    [10000113, "伊法"],
+    [10000115, "塔利雅"],
+    [10000110, "伊安珊"],
+    [10000108, "蓝砚"],
+    [10000105, "欧洛伦"],
+    [10000100, "卡齐娜"],
+    [10000097, "赛索斯"],
+    [10000090, "夏沃蕾"],
+    [10000092, "嘉明"],
+    [10000088, "夏洛蒂"],
+    [10000085, "菲米尼"],
+    [10000083, "琳妮特"],
+    [10000061, "绮良良"],
+    [10000081, "卡维"],
+    [10000080, "米卡"],
+    [10000077, "瑶瑶"],
+    [10000076, "珐露珊"],
+    [10000074, "莱依拉"],
+    [10000072, "坎蒂丝"],
+    [10000068, "多莉"],
+    [10000067, "柯莱"],
+    [10000059, "鹿野院平藏"],
+    [10000065, "久岐忍"],
+    [10000064, "云堇"],
+    [10000055, "五郎"],
+    [10000056, "九条裟罗"],
+    [10000053, "早柚"],
+    [10000050, "托马"],
+    [10000048, "烟绯"],
+    [10000045, "罗莎莉亚"],
+    [10000044, "辛焱"],
+    [10000039, "迪奥娜"],
+    [10000043, "砂糖"],
+    [10000036, "重云"],
+    [10000034, "诺艾尔"],
+    [10000032, "班尼特"],
+    [10000031, "菲谢尔"],
+    [10000027, "凝光"],
+    [10000025, "行秋"],
+    [10000024, "北斗"],
+    [10000023, "香菱"],
+    [10000020, "雷泽"],
+    [10000014, "芭芭拉"]
+  ]);
+
+  var starterFour = addItems("character", 4, [
+    [10000021, "安柏"],
+    [10000015, "凯亚"],
+    [10000006, "丽莎"]
+  ]);
+
+  var standardFourWeapons = addItems("weapon", 4, [
+    [11405, "匣里龙吟"],
+    [11401, "西风剑"],
+    [11403, "祭礼剑"],
+    [11402, "笛剑"],
+    [12405, "雨裁"],
+    [12401, "西风大剑"],
+    [12403, "祭礼大剑"],
+    [12402, "钟剑"],
+    [13401, "匣里灭辰"],
+    [13407, "西风长枪"],
+    [14409, "昭心"],
+    [14401, "西风秘典"],
+    [14403, "祭礼残章"],
+    [14402, "流浪乐章"],
+    [15405, "弓藏"],
+    [15401, "西风猎弓"],
+    [15403, "祭礼弓"],
+    [15402, "绝弦"]
+  ]);
+
+  var limitedFourWeapons = addItems("weapon", 4, [
+    [11410, "暗巷闪光"],
+    [14410, "暗巷的酒与诗"],
+    [15410, "暗巷猎手"],
+    [15412, "幽夜华尔兹"],
+    [12410, "千岩古剑"],
+    [13406, "千岩长枪"],
+    [12416, "恶王丸"],
+    [13416, "断浪长鳍"],
+    [15416, "曚云之月"],
+    [11418, "西福斯的月光"],
+    [12415, "玛海菈的水色"],
+    [14416, "流浪的晚星"],
+    [11427, "船坞长剑"],
+    [12427, "便携动力锯"],
+    [13427, "勘探钻机"],
+    [15427, "测距规"],
+    [11430, "弥坚骨"],
+    [12430, "硕果钩"],
+    [13430, "镇山之钉"],
+    [14430, "乘浪的回旋"],
+    [15430, "缀花之翎"],
+    [11434, "织月者的曙色"],
+    [13434, "圣祭者的辉杖"],
+    [14434, "霜辰"],
+    [11437, "新枝"],
+    [14437, "凝雪沉心"],
+    [15437, "柔风游弦"]
+  ]);
+
+  var threeWeapons = addItems("weapon", 3, [
+    [11301, "冷刃"],
+    [11302, "黎明神剑"],
+    [11306, "飞天御剑"],
+    [12305, "以理服人"],
+    [12302, "沐浴龙血的剑"],
+    [12301, "铁影阔剑"],
+    [13303, "黑缨枪"],
+    [14304, "翡玉法球"],
+    [14302, "讨龙英杰谭"],
+    [14301, "魔导绪论"],
+    [15304, "弹弓"],
+    [15302, "神射手之誓"],
+    [15301, "鸦羽弓"]
+  ]);
+
+  var standardFiveWeapons = addItems("weapon", 5, [
+    [11501, "风鹰剑"],
+    [11502, "天空之刃"],
+    [12502, "狼的末路"],
+    [12501, "天空之傲"],
+    [13505, "和璞鸢"],
+    [13502, "天空之脊"],
+    [14502, "四风原典"],
+    [14501, "天空之卷"],
+    [15502, "阿莫斯之弓"],
+    [15501, "天空之翼"]
+  ]);
+
+  // Other five-star weapons include story rewards, which no wish preset uses.
+  var otherFiveWeapons = addItems("weapon", 5, [
+    [11503, "苍古自由之誓"],
+    [11504, "斫峰之刃"],
+    [11505, "磐岩结绿"],
+    [11509, "雾切之回光"],
+    [11510, "波乱月白经津"],
+    [11511, "圣显之钥"],
+    [11512, "裁叶萃光"],
+    [11513, "静水流涌之辉"],
+    [11514, "有乐御簾切"],
+    [11515, "赦罪"],
+    [11516, "岩峰巡歌"],
+    [11517, "苍耀"],
+    [11518, "黑蚀"],
+    [11519, "朏魄含光"],
+    [11520, "白湖冬羽"],
+    [11521, "星锋剑"],
+    [11522, "蝶变"],
+    [12503, "松籁响起之时"],
+    [12504, "无工之剑"],
+    [12510, "赤角石溃杵"],
+    [12511, "苇海信标"],
+    [12512, "裁断"],
+    [12513, "山王长牙"],
+    [12514, "焚曜千阳"],
+    [12515, "狼的武功歌"],
+    [12516, "超越之匙"],
+    [13501, "护摩之杖"],
+    [13504, "贯虹之槊"],
+    [13507, "息灾"],
+    [13509, "薙草之稻光"],
+    [13511, "赤沙之杖"],
+    [13512, "赤月之形"],
+    [13513, "柔灯挽歌"],
+    [13514, "香韵奏者"],
+    [13515, "支离轮光"],
+    [13516, "血染荒城"],
+    [13517, "灾悔"],
+    [14504, "尘世之锁"],
+    [14505, "碧落之珑"],
+    [14506, "不灭月华"],
+    [14509, "神乐之真意"],
+    [14511, "千夜浮梦"],
+    [14512, "图莱杜拉的回忆"],
+    [14513, "金流监督"],
+    [14514, "万世流涌大典"],
+    [14515, "鹤鸣余音"],
+    [14516, "冲浪时光"],
+    [14517, "祭星者之望"],
+    [14518, "寝正月初晴"],
+    [14519, "溢彩心念"],
+    [14520, "纺夜天镜"],
+    [14521, "真语秘匣"],
+    [14522, "帷间夜曲"],
+    [14523, "尘光七谕"],
+    [14524, "漩流颂歌"],
+    [14525, "秘星典谕"],
+    [15503, "终末嗟叹之诗"],
+    [15507, "冬极白星"],
+    [15508, "若水"],
+    [15509, "飞雷之弦振"],
+    [15511, "猎人之径"],
+    [15512, "最初的大魔术"],
+    [15513, "白雨心弦"],
+    [15514, "星鹫赤羽"],
+    [15515, "黎明破晓之史"],
+    [15516, "霜结的誓金枝"]
+  ]);
+
+  var NAME_MIGRATIONS = {
+    "奥黛特（7.0）": "奥黛塔",
+    "奥黛特": "奥黛塔",
+    "奥黛塔（7.0）": "奥黛塔",
+    "阿廖沙（7.0）": "阿罗夏",
+    "阿廖沙": "阿罗夏",
+    "阿罗夏（7.0）": "阿罗夏",
+    "洛亨": "洛恩",
+    "安娜斯塔夏": "安娜丝塔夏"
+  };
+
+  function normalizeName(name) {
+    return Object.prototype.hasOwnProperty.call(NAME_MIGRATIONS, name) ? NAME_MIGRATIONS[name] : name;
+  }
+
+  function getItem(name, type, rarity) {
+    var canonicalName = normalizeName(name);
+    var item = itemsByName[canonicalName];
+    if (!type) return item;
+    if (item && item.type === type && item.rarity === rarity) return item;
+    return { id: "custom:" + type + ":" + rarity + ":" + canonicalName, name: canonicalName, type: type, rarity: rarity };
+  }
+
+  function findItem(id) {
+    var item = itemsById[id];
+    if (item) return item;
+    var custom = typeof id === "string" && /^custom:(character|weapon):([345]):([\s\S]+)$/.exec(id);
+    if (!custom || !custom[3].trim() || (custom[1] === "character" && custom[2] === "3")) return undefined;
+    return getItem(custom[3], custom[1], Number(custom[2]));
+  }
+
+  return {
+    findItem: findItem,
+    itemsById: Object.freeze(itemsById),
+    getItem: getItem,
+    previewFiveCharacters: Object.freeze(previewFiveCharacters),
+    weaponTypes: Object.freeze(Object.values(weaponTypeByPrefix)),
+    normalizeName: normalizeName,
+    standardFiveWeapons: standardFiveWeapons,
+    standardFourWeapons: standardFourWeapons,
+    starterFour: starterFour,
+    defaultCatalogs: {
+      limitedFive: limitedFive,
+      standardFive: standardFive,
+      fourCharacters: fourCharacters.concat(starterFour),
+      fiveWeapons: standardFiveWeapons.concat(otherFiveWeapons),
+      fourWeapons: standardFourWeapons.concat(limitedFourWeapons),
+      threeWeapons: threeWeapons
+    }
+  };
+}());
+
+      var DEFAULT_CATALOGS = WishCatalog.defaultCatalogs;
 
       var CATALOG_LABELS = {
         limitedFive: "五星 UP 候选角色",
         standardFive: "常驻五星角色",
         fourCharacters: "四星角色",
+        fiveWeapons: "五星武器",
         fourWeapons: "四星武器",
         threeWeapons: "三星武器"
       };
@@ -186,6 +379,11 @@
       ];
 
       var DEFAULT_ELEMENTS = {
+        "安柏": "火",
+        "凯亚": "冰",
+        "丽莎": "雷",
+        "安娜丝塔夏": "冰",
+        "达妮卡": "雷",
         "米提亚": "雷",
         "瓦列里": "雷",
         "薇斯纳": "风",
@@ -309,85 +507,39 @@
       var ELEMENT_THEMES = {
         "风": {
           primary: "#269a8a",
-          accent: "#69cdb8",
           deep: "#17695f",
-          soft: "#def3ec",
-          pale: "#f2faf7",
           rgb: "38, 154, 138"
         },
         "岩": {
           primary: "#a87524",
-          accent: "#ddb766",
           deep: "#71501d",
-          soft: "#f5ecd8",
-          pale: "#fcf8ef",
           rgb: "168, 117, 36"
         },
         "雷": {
           primary: "#7655b7",
-          accent: "#b39ae5",
           deep: "#4c397e",
-          soft: "#ece6f8",
-          pale: "#f8f5fc",
           rgb: "118, 85, 183"
         },
         "草": {
           primary: "#5f8e2d",
-          accent: "#9fc65a",
           deep: "#3f651c",
-          soft: "#e9f2d9",
-          pale: "#f7faef",
           rgb: "95, 142, 45"
         },
         "水": {
           primary: "#347fc1",
-          accent: "#72b5e5",
           deep: "#245783",
-          soft: "#e0eef8",
-          pale: "#f3f8fc",
           rgb: "52, 127, 193"
         },
         "火": {
           primary: "#b95745",
-          accent: "#e58d70",
           deep: "#7c392f",
-          soft: "#f7e5df",
-          pale: "#fcf5f2",
           rgb: "185, 87, 69"
         },
         "冰": {
           primary: "#4f7892",
-          accent: "#bfe5ef",
           deep: "#34566c",
-          soft: "#e9f7fa",
-          pale: "#f8fdfe",
           rgb: "126, 183, 204"
         }
-      };
-
-      var NAME_MIGRATIONS = {
-        "奥黛特（7.0）": "奥黛塔",
-        "奥黛特": "奥黛塔",
-        "奥黛塔（7.0）": "奥黛塔",
-        "阿廖沙（7.0）": "阿罗夏",
-        "阿廖沙": "阿罗夏",
-        "阿罗夏（7.0）": "阿罗夏",
-        "洛亨": "洛恩"
-      };
-
-      // Update this preset when the featured event wishes change.
-      var CURRENT_BANNERS = {
-        fiveStars: ["兹白", "莉奈娅"],
-        fourStars: ["叶洛亚", "爱诺", "凝光"]
-      };
-
-      var DEFAULT_CONFIG = {
-        up5: CURRENT_BANNERS.fiveStars[0],
-        standard5: STANDARD_FIVE.slice(),
-        up4: CURRENT_BANNERS.fourStars.slice(),
-        fourPool: FOUR_CHARACTERS.slice(),
-        fourWeapons: FOUR_WEAPONS.slice(),
-        threeWeapons: THREE_WEAPONS.slice()
       };
 
       var DEFAULT_STATE = {
@@ -409,3 +561,8 @@
         upPullsSum: 0
       };
 
+WishCatalog.defaultState = DEFAULT_STATE;
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = WishCatalog;
+}

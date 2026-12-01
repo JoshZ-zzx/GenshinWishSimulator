@@ -1,4 +1,4 @@
-"""Maintain self-contained site images; download everything before changing files."""
+"""Maintain site WebP images and prepare the whole batch before writing files."""
 import argparse
 import base64
 import hashlib
@@ -27,10 +27,10 @@ def digest(data):
 
 
 def asset_path(entry):
-    stem = re.sub(r'[^a-zA-Z0-9_-]', '-', Path(urlparse(entry['urls'][0]).path).stem)
-    if not stem:
+    stem = entry.get('filename') or re.sub(r'[^a-zA-Z0-9_-]', '-', Path(urlparse(entry['urls'][0]).path).stem)
+    if not isinstance(stem, str) or not re.fullmatch(r'[a-zA-Z0-9_-]+', stem):
         raise ValueError('Image URL must include a file name: ' + entry['name'])
-    return Path('assets') / entry['type'] / (stem + '.svg')
+    return Path('assets') / entry['type'] / (stem + '.webp')
 
 
 def fetch_image(url):
@@ -58,24 +58,40 @@ def download(entry, fetch):
                 image.load()
                 original = list(image.size)
                 image = image.convert('RGBA')
+                if crop := entry.get('crop'):
+                    if not (0 <= crop[0] < crop[2] <= image.width and 0 <= crop[1] < crop[3] <= image.height):
+                        raise ValueError('Crop is outside the source image')
+                    image = image.crop(crop)
                 image.thumbnail((64, 64) if entry['type'] == 'elements' else (192, 192), Image.Resampling.LANCZOS)
                 buffer = io.BytesIO()
                 image.save(buffer, 'WEBP', quality=85, method=6)
-                encoded_bytes = buffer.getvalue()
-                encoded = base64.b64encode(encoded_bytes).decode()
-                width, height = image.size
-                svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
-                       f'viewBox="0 0 {width} {height}"><image width="{width}" height="{height}" '
-                       f'href="data:image/webp;base64,{encoded}"/></svg>\n').encode()
-                record = {**entry, 'path': str(asset_path(entry)), 'source': url,
-                          'originalSize': original, 'size': list(image.size), 'bytes': len(svg),
-                          'sha256': digest(svg), 'embeddedWebpBytes': len(encoded_bytes),
-                          'embeddedWebpSha256': digest(encoded_bytes),
-                          'encoding': 'SVG image containing a self-contained WebP raster; no external references'}
-                return record, svg
+                encoded = buffer.getvalue()
+                return webp_record(entry, url, original, list(image.size), encoded), encoded
         except Exception as error:
             errors.append(f'{url}: {error}')
     raise RuntimeError(entry['name'] + ': ' + '; '.join(errors))
+
+
+def webp_record(entry, source, original_size, size, data):
+    return {**entry, 'path': str(asset_path(entry)), 'source': source,
+            'originalSize': original_size, 'size': size, 'bytes': len(data),
+            'sha256': digest(data), 'encoding': 'WebP'}
+
+
+def extract_legacy(root, path, cached):
+    legacy = path.with_suffix('.svg')
+    if cached.get('path') != str(legacy) or not (root / legacy).is_file():
+        return None
+    svg = (root / legacy).read_bytes()
+    if digest(svg) != cached.get('sha256'):
+        return None
+    embedded = re.search(rb'href="data:image/webp;base64,([A-Za-z0-9+/=]+)"', svg)
+    if not embedded:
+        return None
+    data = base64.b64decode(embedded[1], validate=True)
+    if digest(data) == cached.get('embeddedWebpSha256') and len(data) == cached.get('embeddedWebpBytes'):
+        return data
+    return None
 
 
 def json_text(value):
@@ -93,6 +109,9 @@ def sync(root=ROOT, refresh=False, fetch=fetch_image, check=False):
                 or not entry['name'].strip() or entry.get('type') not in KINDS
                 or not isinstance(entry.get('urls'), list) or not entry['urls']):
             raise ValueError('Each image needs a name, a valid type and a list of URLs')
+        if 'crop' in entry and (not isinstance(entry['crop'], list) or len(entry['crop']) != 4
+                                or not all(type(value) is int for value in entry['crop'])):
+            raise ValueError('Crop needs four integer coordinates: ' + entry['name'])
         for url in entry['urls']:
             parsed = urlparse(url)
             if parsed.scheme != 'https' or not parsed.hostname or parsed.username or parsed.password:
@@ -108,15 +127,22 @@ def sync(root=ROOT, refresh=False, fetch=fetch_image, check=False):
     old = json.loads(manifest_path.read_text()) if manifest_path.exists() else {'assets': []}
     previous = {(item['type'], item['name']): item for item in old['assets']}
     records, pending, payloads = [], [], {}
+    migrated = 0
     for entry in sources:
         cached = previous.get((entry['type'], entry['name']))
         path = asset_path(entry)
-        if (not refresh and cached and cached.get('urls') == entry['urls']
-                and cached.get('path') == str(path) and (root / path).is_file()
-                and digest((root / path).read_bytes()) == cached.get('sha256')):
-            records.append(cached)
-        else:
-            pending.append(entry)
+        if not refresh and cached and all(cached.get(key) == value for key, value in entry.items()):
+            if (cached.get('path') == str(path) and (root / path).is_file()
+                    and digest((root / path).read_bytes()) == cached.get('sha256')):
+                records.append(cached)
+                continue
+            data = extract_legacy(root, path, cached)
+            if data is not None:
+                records.append(webp_record(entry, cached['source'], cached['originalSize'], cached['size'], data))
+                payloads[str(path)] = data
+                migrated += 1
+                continue
+        pending.append(entry)
     failures = []
     with ThreadPoolExecutor(max_workers=6) as pool:
         futures = {pool.submit(download, entry, fetch): entry for entry in pending}
@@ -153,7 +179,7 @@ def sync(root=ROOT, refresh=False, fetch=fetch_image, check=False):
         payloads['index.html'] = html.encode()
     obsolete = {item['path'] for item in old['assets']} - paths
     for path in obsolete:
-        if not re.fullmatch(r'assets/(characters|weapons|elements)/[a-zA-Z0-9_-]+\.svg', path):
+        if not re.fullmatch(r'assets/(characters|weapons|elements)/[a-zA-Z0-9_-]+\.(?:svg|webp)', path):
             raise ValueError('Unexpected stale asset path: ' + path)
     changes = {path: data for path, data in payloads.items()
                if not (root / path).exists() or (root / path).read_bytes() != data}
@@ -165,7 +191,7 @@ def sync(root=ROOT, refresh=False, fetch=fetch_image, check=False):
         for path in obsolete:
             (root / path).unlink(missing_ok=True)
     return {'total': len(records), 'downloaded': len(pending), 'reused': len(sources) - len(pending),
-            'changedFiles': len(changes) + len(obsolete), 'checkedOnly': check}
+            'migrated': migrated, 'changedFiles': len(changes) + len(obsolete), 'checkedOnly': check}
 
 
 def main():
@@ -179,7 +205,7 @@ def main():
         summary = os.environ.get('GITHUB_STEP_SUMMARY')
         if summary:
             with open(summary, 'a') as stream:
-                stream.write(f"## 图片更新\n\n总计 {result['total']} 张，复用 {result['reused']} 张，下载 {result['downloaded']} 张，变更 {result['changedFiles']} 个文件。\n")
+                stream.write(f"## 图片更新\n\n总计 {result['total']} 张，复用 {result['reused']} 张（其中无损迁移 {result['migrated']} 张），下载 {result['downloaded']} 张，变更 {result['changedFiles']} 个文件。\n")
     except Exception as error:
         print(str(error), flush=True)
         raise SystemExit(1)
