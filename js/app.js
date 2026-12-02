@@ -130,6 +130,10 @@
 
       var STORAGE_KEY = "teyvat-wish-standalone-v2";
       var LEGACY_STORAGE_KEY = "teyvat-wish-standalone-v1";
+      var ANIMATIONS_KEY = STORAGE_KEY + '-animations';
+      var PRIMOGEMS_PER_WISH = 160n;
+      var saveLoadFailed = false;
+      var unreadableSave = null;
 
       var currentCharacterBanners = WishBanners.current.character.map(WishBanners.createCharacterConfig);
       var config = clone(DEFAULT_CONFIG);
@@ -143,9 +147,15 @@
       var wishState = clone(DEFAULT_STATE);
       var modeLabels = { character: '限定五星角色祈愿', weapon: '武器祈愿', chronicled: '集录祈愿', standard: '常驻祈愿' };
       var activeMode = 'character';
+      var modeMotionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+      var animationsEnabled = true;
+      var modeAnimations = [];
       var lastBatches = {};
       var pulling = false;
+      var wishTimer = 0;
       var toastTimer = 0;
+      var toastExitTimer = 0;
+      var toastReturnFocus = null;
 
       function id(name) {
         return document.getElementById(name);
@@ -483,32 +493,42 @@
         });
       }
 
-      function loadData() {
-        try {
-          var raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
-          if (!raw) return;
-          var saved = WishSession.readSave(JSON.parse(raw));
-          catalogs = sanitizeCatalogs(saved.catalogs);
-          if (!saved.catalogRevision) {
-            var preview = WishCatalog.previewFiveCharacters.filter(function (name) {
-              return !catalogs.limitedFive.includes(name) && !catalogs.standardFive.includes(name);
-            });
-            catalogs.limitedFive.unshift(...preview);
-          }
+      function readStoredSave() {
+        return localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY);
+      }
 
-          // Keep the former preset characters available in legacy custom catalogs.
-          if (!catalogs.limitedFive.includes("米提亚") && !catalogs.standardFive.includes("米提亚")) catalogs.limitedFive.unshift("米提亚");
-          if (!catalogs.fourCharacters.includes("瓦列里")) catalogs.fourCharacters.unshift("瓦列里");
-
-          elementMap = sanitizeElements(saved.elements);
-          weaponTypes = Object.create(null);
-          Object.entries(saved.weaponTypes || {}).forEach(function ([name, type]) {
-            if (WishCatalog.weaponTypes.includes(type)) weaponTypes[WishCatalog.normalizeName(name)] = type;
+      function applyLoadedSave(saved) {
+        catalogs = sanitizeCatalogs(saved.catalogs);
+        if (!saved.catalogRevision) {
+          var preview = WishCatalog.previewFiveCharacters.filter(function (name) {
+            return !catalogs.limitedFive.includes(name) && !catalogs.standardFive.includes(name);
           });
-          config = sanitizeConfig(saved.modes.character.config);
-          wishState = saved.modes.character.state;
-          save = saved;
+          catalogs.limitedFive.unshift(...preview);
+        }
+
+        // Keep the former preset characters available in legacy custom catalogs.
+        if (!catalogs.limitedFive.includes("米提亚") && !catalogs.standardFive.includes("米提亚")) catalogs.limitedFive.unshift("米提亚");
+        if (!catalogs.fourCharacters.includes("瓦列里")) catalogs.fourCharacters.unshift("瓦列里");
+
+        elementMap = sanitizeElements(saved.elements);
+        weaponTypes = Object.create(null);
+        Object.entries(saved.weaponTypes || {}).forEach(function ([name, type]) {
+          if (WishCatalog.weaponTypes.includes(type)) weaponTypes[WishCatalog.normalizeName(name)] = type;
+        });
+        config = sanitizeConfig(saved.modes.character.config);
+        wishState = saved.modes.character.state;
+        save = saved;
+      }
+
+      function loadData() {
+        var raw = null;
+        try {
+          raw = readStoredSave();
+          if (raw === null) return;
+          applyLoadedSave(WishSession.readSave(JSON.parse(raw)));
         } catch (error) {
+          saveLoadFailed = true;
+          unreadableSave = raw;
           config = clone(DEFAULT_CONFIG);
           catalogs = clone(DEFAULT_CATALOGS);
           elementMap = clone(DEFAULT_ELEMENTS);
@@ -518,12 +538,15 @@
         }
       }
 
-      function saveData() {
+      function saveData(reportFailure = true) {
         save = currentSave();
+        if (saveLoadFailed) return false;
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
+          return true;
         } catch (error) {
-          showToast("浏览器阻止了本地存档，本次仍可继续使用");
+          if (reportFailure) showToast("浏览器阻止了本地存档，本次仍可继续使用", 'error');
+          return false;
         }
       }
 
@@ -554,7 +577,7 @@
         } catch (error) {
           pulling = false;
           setWishButtonsDisabled(false);
-          showToast(error.message);
+          showToast(error.message, 'error');
           return;
         }
         save = batch.save;
@@ -564,13 +587,12 @@
         renderState();
         saveData();
 
-        window.setTimeout(
-          function () {
-            pulling = false;
-            setWishButtonsDisabled(false);
-          },
-          count === 10 ? 720 : 420
-        );
+        function finishWish() {
+          pulling = false;
+          setWishButtonsDisabled(false);
+        }
+        if (motionEnabled()) wishTimer = window.setTimeout(finishWish, count === 10 ? 720 : 420);
+        else finishWish();
       }
 
       function setWishButtonsDisabled(disabled) {
@@ -596,93 +618,6 @@
             total / count * 10
           ) / 10
         ) + " 抽";
-      }
-
-      function calculateLuck() {
-        var levels = [
-          "专吃保底星人",
-          "绝世非酋",
-          "万劫不复大非酋",
-          "非入骨髓",
-          "面目全非",
-          "脱欧入非",
-          "薛定谔的欧洲人",
-          "初出茅庐的欧皇",
-          "点石成金尊贵欧皇",
-          "宇宙级至尊欧皇",
-          "绝世欧皇"
-        ];
-
-        if (!wishState.totalFive) {
-          return {
-            label: "等待首金",
-            detail: "获得五星后开始评估"
-          };
-        }
-
-        var smoothedFivePity =
-          (
-            wishState.fivePitySum +
-            62.5 * 3
-          ) /
-          (
-            wishState.totalFive + 3
-          );
-
-        var upRate =
-          (
-            wishState.upFiveCount + 1
-          ) /
-          (
-            wishState.totalFive + 2
-          );
-
-        var pityPart =
-          50 +
-          (62.5 - smoothedFivePity) * 1.55;
-
-        var upPart =
-          50 +
-          (upRate - .55) * 90;
-
-        var fourPart = 50;
-
-        if (wishState.totalFour) {
-          var averageFour =
-            wishState.fourPitySum /
-            wishState.totalFour;
-
-          fourPart =
-            50 +
-            (7.7 - averageFour) * 7;
-        }
-
-        var score = Math.max(
-          0,
-          Math.min(
-            100,
-            pityPart * .65 +
-            upPart * .28 +
-            fourPart * .07
-          )
-        );
-
-        var levelIndex = Math.min(
-          levels.length - 1,
-          Math.floor(
-            score / (100 / levels.length)
-          )
-        );
-
-        return {
-          label: levels[levelIndex],
-          detail:
-            "手气 " +
-            Math.round(score) +
-            " / 100 · " +
-            wishState.totalFive +
-            " 金样本"
-        };
       }
 
       function renderFiveCharacterCard(card, name, label) {
@@ -780,10 +715,11 @@
           catalogs.limitedFive = catalogs.limitedFive.filter(function (item) { return config.standard5.indexOf(item) === -1; });
         }
         [name].concat(config.up4).forEach(function (item) { elementMap[item] = DEFAULT_ELEMENTS[item]; });
-        saveData();
+        var stored = saveData(false);
         renderState();
         populateSettings(catalogs);
-        showToast("已切换至" + name + "祈愿，保底与统计已继承");
+        showToast("已切换至" + name + "祈愿，保底与统计已继承" +
+          (stored ? '' : '，仅在当前页面生效'), stored ? 'success' : 'info');
       }
 
       function renderState() {
@@ -807,7 +743,7 @@
         } else id('banner-name').textContent = banner?.name || '';
         renderPathPicker(banner, pool);
 
-        var fiveLimit = activeMode === 'weapon' ? 80 : 90;
+        var fiveLimit = WishEngine.fivePityLimit(activeMode);
         var fourDisplay = Math.min(state.fourPity, 10);
         id('five-pity').replaceChildren(document.createTextNode(String(state.fivePity)), createCounterSuffix('/ ' + fiveLimit));
         id('five-progress').max = fiveLimit;
@@ -818,19 +754,22 @@
         var guarantee = id('guarantee-state');
         guarantee.closest('.pity-item').hidden = standard;
         var awaitingPath = activeMode === 'chronicled' && !targetId;
-        var guaranteedFive = state.guaranteed5 || fatePoints > 0;
-        guarantee.textContent = awaitingPath ? '—' : (guaranteedFive ? '大保底' : '小保底');
-        guarantee.classList.toggle('gold', guaranteedFive);
+        var guaranteedFive = (character || activeMode === 'weapon') && state.guaranteed5;
+        var radianceReady = character && state.radianceLosses >= 3;
+        guarantee.textContent = awaitingPath ? '—' : (guaranteedFive || fatePoints > 0 ? '大保底'
+          : (radianceReady ? '明光保底' : '小保底'));
+        guarantee.classList.toggle('gold', guaranteedFive || fatePoints > 0 || radianceReady);
         id('guarantee-detail').textContent = fatePoints > 0 ? '必定命中定轨目标'
-          : (state.guaranteed5 ? '必定命中当期 UP' : (character ? '包含捕获明光判定'
+          : (guaranteedFive ? '必定命中当期 UP' : (character ? (radianceReady ? '必定触发捕获明光' : '50% 命中当期 UP')
             : (activeMode === 'weapon' ? '75% 命中当期 UP' : (targetId ? '50% 命中定轨' : '等待定轨'))));
 
         var radiance = id('radiance-state');
         radiance.closest('.pity-item').hidden = !character;
-        radiance.textContent = state.radianceLosses + ' / 3';
-        radiance.classList.toggle('gold', state.radianceLosses >= 2);
-        id('radiance-detail').textContent = state.radianceLosses >= 3 ? '下次小保底必定触发'
-          : (state.radianceLosses >= 2 ? '下次小保底综合 75% UP' : '记录连续实际歪的次数');
+        if (character) {
+          radiance.textContent = state.radianceLosses + ' / 3';
+          radiance.classList.toggle('gold', radianceReady);
+          id('radiance-detail').textContent = radianceReady ? '下次小保底必定触发' : '歪了加 1，小保底命中减 1';
+        }
         var supportsPath = activeMode === 'weapon' || activeMode === 'chronicled';
         id('fate-card').hidden = !supportsPath;
         id('fate-points').textContent = targetId ? fatePoints + ' / 1' : '—';
@@ -840,6 +779,11 @@
         id('total-wishes').textContent = state.total + ' 抽';
         id('rarity-counts').textContent = state.totalFive + state.totalFour + state.totalThree || !state.total
           ? '五星 ' + state.totalFive + ' · 四星 ' + state.totalFour : '详细分类从本版开始记录';
+        var allWishes = Object.values(save.modes).reduce(function (total, mode) {
+          return total + BigInt(mode.state.total);
+        }, 0n);
+        id('all-wishes').textContent = allWishes.toLocaleString('zh-CN') + ' 抽';
+        id('all-wishes-primogems').textContent = '约合 ' + (allWishes * PRIMOGEMS_PER_WISH).toLocaleString('zh-CN') + ' 原石';
         ['up-cycle-pulls', 'last-up-pulls', 'average-up-pulls'].forEach(function (key) {
           id(key).closest('.pity-item').hidden = standard;
         });
@@ -854,14 +798,8 @@
         id('five-count-detail').textContent = standard ? '五星样本 ' + state.totalFive
           : (tracked ? 'UP ' + (100 * state.upFiveCount / tracked).toFixed(1) + '% · 歪 ' + (100 * state.offBannerFiveCount / tracked).toFixed(1) + '%'
             : 'UP — · 歪 —');
-        id('luck-level').closest('.pity-item').hidden = !character;
-        if (character) {
-          var luck = calculateLuck();
-          id('luck-level').textContent = luck.label;
-          id('luck-detail').textContent = luck.detail;
-        }
-        id('single-wish-cost').textContent = standard ? '相遇之缘 ×1' : '✦ 160';
-        id('ten-wish-cost').textContent = standard ? '相遇之缘 ×10' : '✦ 1,600';
+        id('single-wish-cost').textContent = standard ? '相遇之缘 ×1' : '✦ ' + PRIMOGEMS_PER_WISH.toLocaleString('zh-CN');
+        id('ten-wish-cost').textContent = standard ? '相遇之缘 ×10' : '✦ ' + (10n * PRIMOGEMS_PER_WISH).toLocaleString('zh-CN');
         setWishButtonsDisabled(pulling);
       }
 
@@ -1210,6 +1148,12 @@
           config.threeWeapons
         );
 
+        syncCharacterStartingState();
+        renderCatalogManager();
+        syncPoolSettings();
+      }
+
+      function syncCharacterStartingState() {
         id("settings-five-pity").value =
           wishState.fivePity;
 
@@ -1262,9 +1206,6 @@
 
         id("settings-up-pulls-sum").value =
           wishState.upPullsSum;
-
-        renderCatalogManager();
-        syncPoolSettings();
       }
 
       function captureSettingsSelection() {
@@ -1490,7 +1431,7 @@
         );
 
         if (!name) {
-          showToast("请输入角色或武器名称");
+          showToast("请输入角色或武器名称", 'error');
           return;
         }
 
@@ -1518,7 +1459,7 @@
               CATALOG_LABELS[
                 conflictingCategory
               ] +
-              "”，请先从原分类删除"
+              "”，请先从原分类删除", 'error'
             );
 
             return;
@@ -1529,7 +1470,7 @@
         } else if (!WishCatalog.getItem(name)?.weaponType) {
           var weaponType = id('catalog-item-weapon-type').value;
           if (!WishCatalog.weaponTypes.includes(weaponType)) {
-            showToast('请选择自定义武器的类型');
+            showToast('请选择自定义武器的类型', 'error');
             return;
           }
           settingsDraftWeaponTypes[name] = weaponType;
@@ -1571,7 +1512,7 @@
         );
 
         if (!selected.length) {
-          showToast("请先选择要删除的条目");
+          showToast("请先选择要删除的条目", 'error');
           return;
         }
 
@@ -1588,7 +1529,7 @@
           showToast(
             category === "fourCharacters"
               ? "四星角色至少保留 3 名"
-              : "每个分类至少保留 1 项"
+              : "每个分类至少保留 1 项", 'error'
           );
 
           return;
@@ -1775,7 +1716,7 @@
         ) {
           selectSettingsPage('character', true);
           showToast(
-            "三名四星 UP 角色不能重复"
+            "三名四星 UP 角色不能重复", 'error'
           );
 
           return;
@@ -1789,7 +1730,7 @@
         ) {
           selectSettingsPage('character', true);
           showToast(
-            "常驻五星、四星角色、四星武器和三星武器池均不可为空"
+            "常驻五星、四星角色、四星武器和三星武器池均不可为空", 'error'
           );
 
           return;
@@ -1801,7 +1742,7 @@
             nextSave = readPoolSettings(nextSave, form);
           } catch (error) {
             selectSettingsPage(form.key, true);
-            showToast(error.message);
+            showToast(error.message, 'error');
             return;
           }
         }
@@ -1869,16 +1810,17 @@
             id("settings-up-pulls-sum").value
         });
 
-        saveData();
+        var stored = saveData(false);
         renderState();
-        populateSettings(catalogs);
-        closeModal("settings-modal");
-        showToast("卡池与祈愿状态已保存");
+        syncSettings();
+        updateSelectionPreviews();
+        showToast(stored ? "卡池与祈愿状态已保存" : "设置已应用，仅在当前页面生效", stored ? 'success' : 'info');
       }
 
       function openModal(modalId) {
         var modal = id(modalId);
 
+        if (modalId === 'settings-modal') modal.querySelector('[role="dialog"]').append(id('notifications'));
         modal.hidden = false;
 
         document.body.style.overflow =
@@ -1900,6 +1842,7 @@
         if (modalId === "records-modal") id("records-open").focus();
 
         if (modalId === "settings-modal") {
+          document.body.append(id('notifications'));
           settingsDraftCatalogs = null;
           settingsDraftElements = null;
           settingsDraftWeaponTypes = null;
@@ -1917,38 +1860,89 @@
         }
       }
 
-      function showToast(message) {
-        var toast = id("toast");
-
-        toast.textContent = message;
+      function showToast(message, tone = 'success') {
+        var toast = id('toast');
+        var presentation = {
+          success: ['✓', '操作成功'],
+          info: ['i', '提示'],
+          error: ['!', '操作未完成']
+        }[tone];
+        if (!toast.contains(document.activeElement)) toastReturnFocus = document.activeElement;
+        window.clearTimeout(toastExitTimer);
+        toast.classList.remove('is-leaving');
+        toast.dataset.tone = tone;
+        id('toast-icon').textContent = presentation[0];
+        id('toast-title').textContent = presentation[1];
+        id('toast-message').textContent = message;
         toast.hidden = false;
-
-        window.clearTimeout(
-          toastTimer
-        );
-
-        toastTimer =
-          window.setTimeout(
-            function () {
-              toast.hidden = true;
-            },
-            2400
-          );
+        id('toast-status').textContent = tone === 'error' ? '' : message;
+        id('toast-alert').textContent = tone === 'error' ? message : '';
+        scheduleToastDismiss();
       }
 
-      function resetRecord(key) {
-        if (pulling || !window.confirm('确认清空' + modeLabels[key] + '的保底、累计统计、获得记录和返还？卡池配置会保留，清除的物品将从全账号持有量扣除。')) return;
-        save = WishSession.resetMode(currentSave(), key);
+      function scheduleToastDismiss() {
+        var toast = id('toast');
+        window.clearTimeout(toastTimer);
+        if (toast.hidden || toast.classList.contains('is-leaving') || toast.matches(':hover') || toast.contains(document.activeElement)) return;
+        toastTimer = window.setTimeout(dismissToast, toast.dataset.tone === 'error' ? 6500 : 4500);
+      }
+
+      function dismissToast() {
+        var toast = id('toast');
+        if (toast.hidden || toast.classList.contains('is-leaving')) return;
+        window.clearTimeout(toastTimer);
+        if (toast.contains(document.activeElement)) {
+          if (toastReturnFocus?.getClientRects().length) toastReturnFocus.focus({ preventScroll: true });
+          else if (!id('settings-modal').hidden) id('settings-modal').querySelector('[data-close="settings-modal"]').focus();
+        }
+        if (!motionEnabled()) {
+          toast.hidden = true;
+          return;
+        }
+        toast.classList.add('is-leaving');
+        toastExitTimer = window.setTimeout(function () {
+          toast.hidden = true;
+          toast.classList.remove('is-leaving');
+        }, 200);
+      }
+
+      function resetRecords(keys, label) {
+        if (pulling) return;
+        if (!window.confirm('确认清空' + label + '的保底、累计统计、获得记录和返还？卡池配置和定轨目标会保留。')) {
+          showToast('已取消重置', 'info');
+          return;
+        }
+        save = keys.reduce(WishSession.resetMode, currentSave());
         wishState = save.modes.character.state;
-        delete lastBatches[key];
-        saveData();
+        keys.forEach(function (key) {
+          delete lastBatches[key];
+          if (key === 'character') syncCharacterStartingState();
+          else syncPoolStartingState(poolForms[key]);
+        });
+        var stored = saveData(false);
         renderState();
-        if (activeMode === key) renderEmpty();
-        closeModal('settings-modal');
-        showToast(modeLabels[key] + '数据已重置');
+        if (keys.includes(activeMode)) renderEmpty();
+        showToast(label + '的数据已重置' + (stored ? '' : '，仅在当前页面生效'), stored ? 'success' : 'info');
       }
 
       function bindEvents() {
+        modeMotionPreference.addEventListener('change', function (event) {
+          if (event.matches) stopWishModeAnimations();
+        });
+        id('animations-enabled').addEventListener('change', function () {
+          applyAnimationPreference(this.checked);
+          var message = this.checked ? '页面动画已开启' : '页面动画已关闭';
+          try {
+            localStorage.setItem(ANIMATIONS_KEY, this.checked ? 'on' : 'off');
+            showToast(message);
+          } catch (error) {
+            showToast(message + '，浏览器未能保存此设置', 'info');
+          }
+        });
+        id('toast-close').addEventListener('click', dismissToast);
+        ['mouseenter', 'mouseleave', 'focusin', 'focusout'].forEach(function (type) {
+          id('toast').addEventListener(type, scheduleToastDismiss);
+        });
         document.querySelectorAll('[data-wish-mode]').forEach(function (button) {
           button.addEventListener('click', function () { switchWishMode(button.dataset.wishMode, true); });
         });
@@ -2067,7 +2061,8 @@
             }
           );
 
-        id('reset-record').addEventListener('click', function () { resetRecord('character'); });
+        id('reset-record').addEventListener('click', function () { resetRecords(['character'], modeLabels.character); });
+        id('reset-all-records').addEventListener('click', function () { resetRecords(Object.keys(modeLabels), '所有卡池'); });
 
         document.addEventListener(
           "click",
@@ -2114,6 +2109,7 @@
             }
 
             if (
+              event.target.id !== 'settings-modal' &&
               event.target.classList.contains(
                 "modal-backdrop"
               )
@@ -2132,14 +2128,6 @@
               event.key !== "Escape"
             ) {
               return;
-            }
-
-            if (
-              !id("settings-modal").hidden
-            ) {
-              closeModal(
-                "settings-modal"
-              );
             }
 
             if (
@@ -2177,15 +2165,82 @@
         return activeMode !== 'chronicled' || WishEngine.targetOptions('chronicled', playablePool('chronicled')).includes(save.modes.chronicled.targetId);
       }
 
+      function motionEnabled() {
+        return animationsEnabled && !modeMotionPreference.matches;
+      }
+
+      function applyAnimationPreference(enabled) {
+        animationsEnabled = enabled;
+        document.documentElement.toggleAttribute('data-animations-off', !enabled);
+        id('animations-enabled').checked = enabled;
+        if (!enabled) stopWishModeAnimations();
+      }
+
+      function stopWishModeAnimations() {
+        modeAnimations.forEach(function (animation) { animation.cancel(); });
+        modeAnimations = [];
+      }
+
+      function animateModeMove(element, x, y) {
+        if (Math.abs(x) < .5 && Math.abs(y) < .5) return;
+        modeAnimations.push(element.animate(
+          [{ transform: 'translate(' + x + 'px, ' + y + 'px)' }, { transform: 'none' }],
+          { duration: 300, easing: 'cubic-bezier(.22, 1, .36, 1)' }
+        ));
+      }
+
       function switchWishMode(key, persist) {
-        if (pulling || !Object.prototype.hasOwnProperty.call(modeLabels, key)) return;
+        if (pulling || (persist && key === activeMode) || !Object.prototype.hasOwnProperty.call(modeLabels, key)) return;
+        var tabs = id('wish-mode-tabs');
+        var indicator = id('wish-mode-indicator');
+        var animate = persist && motionEnabled() && typeof tabs.animate === 'function';
+        var positions = [];
+        var indicatorLeft = 0;
+        if (animate) {
+          positions = Array.from(document.querySelectorAll(
+            '#character-roster, #path-picker, #wish-mode-tabs, .eyebrow, #banner-name, #current-banners, ' +
+            '#banner-switch-note, #path-controls, .stats-panel, #result-stage, .wish-controls, #rules-open, .tiny-footer'
+          ), function (element) {
+            return {
+              element: element,
+              before: element.getBoundingClientRect(),
+              opacity: Number(getComputedStyle(element).opacity)
+            };
+          });
+          indicatorLeft = indicator.getBoundingClientRect().left - tabs.getBoundingClientRect().left;
+        }
+        stopWishModeAnimations();
         activeMode = key;
-        document.querySelectorAll('[data-wish-mode]').forEach(function (button) {
-          button.setAttribute('aria-pressed', String(button.dataset.wishMode === key));
+        tabs.querySelectorAll('[data-wish-mode]').forEach(function (button, index) {
+          var selected = button.dataset.wishMode === key;
+          button.setAttribute('aria-pressed', String(selected));
+          if (selected) tabs.style.setProperty('--selected-mode-column', index + 1);
         });
         renderState();
         if (lastBatches[key]) renderResults(lastBatches[key]);
         else renderEmpty();
+        if (animate) {
+          // Measure the new layout before applying any transforms, including the menu's own motion.
+          var indicatorTarget = indicator.getBoundingClientRect().left - tabs.getBoundingClientRect().left;
+          positions.forEach(function (position) {
+            position.after = position.element.getBoundingClientRect();
+          });
+          animateModeMove(indicator, indicatorLeft - indicatorTarget, 0);
+          positions.forEach(function (position) {
+            var before = position.before;
+            var after = position.after;
+            if (!after.width) return;
+            if (before.width) {
+              animateModeMove(position.element, before.left - after.left, before.top - after.top);
+            }
+            if (!before.width || position.opacity < 1) {
+              modeAnimations.push(position.element.animate(
+                [{ opacity: before.width ? position.opacity : 0 }, { opacity: 1 }],
+                { duration: 180, delay: before.width ? 0 : 100, easing: 'ease-out', fill: 'backwards' }
+              ));
+            }
+          });
+        }
         if (persist) {
           try { localStorage.setItem(STORAGE_KEY + '-mode', key); } catch (error) { /* Keep the session selection. */ }
         }
@@ -2311,7 +2366,7 @@
       }
 
       function recordCard(item, owned) {
-        var card = wishElement('article', 'record-item');
+        var card = wishElement('article', 'record-item rarity-' + item.rarity);
         var character = item.type === 'character';
         var level = Math.min(character ? 6 : 5, character ? owned - 1 : owned);
         var badge = wishElement('span', 'record-level', String(level));
@@ -2328,6 +2383,11 @@
         return card;
       }
 
+      function formatRewardExchange(amount, cost, limit = Infinity) {
+        var wishes = Math.min(Math.floor(amount / cost), limit);
+        return amount + '（可兑' + wishes + '抽,余' + (amount - wishes * cost) + '）';
+      }
+
       function renderRecords() {
         var host = id('records-content');
         host.replaceChildren();
@@ -2336,8 +2396,13 @@
           var section = wishElement('section', 'records-section');
           section.append(wishElement('h3', '', modeLabels[key]));
           var reward = pool.rewards;
-          section.append(wishElement('p', 'records-rewards',
-            '星尘 ' + reward.stardust + ' · 星辉 ' + reward.starglitter + ' · 无主的命星 ' + reward.masterlessStellaFortuna));
+          var rewards = wishElement('p', 'records-rewards');
+          rewards.append(
+            wishElement('span', '', '星尘 ' + formatRewardExchange(reward.stardust, 75, 5)),
+            wishElement('span', '', '星辉 ' + formatRewardExchange(reward.starglitter, 5)),
+            wishElement('span', '', '无主的命星 ' + reward.masterlessStellaFortuna)
+          );
+          section.append(rewards);
           var items = Object.values(pool.obtained).sort(function (a, b) {
             return b.rarity - a.rarity || a.type.localeCompare(b.type) || a.name.localeCompare(b.name, 'zh-CN');
           });
@@ -2465,6 +2530,7 @@
               loadPoolForm(form, WishBanners.current[key]);
               if (form.fate) form.fate.value = 0;
               refreshDraftTargets(form, '');
+              showToast('已恢复默认卡池，保存后生效');
             }));
           }
           var fieldset = wishElement('fieldset', 'settings-fieldset');
@@ -2483,6 +2549,7 @@
               var clear = wishButton('secondary-button settings-clear', '清空' + poolSchemas[group][0], function () {
                 setMultipleValue(select, []);
                 refreshDraftTargets(form, form.target.value);
+                showToast('已清空' + poolSchemas[group][0] + '名单，保存后生效');
               });
               actions.append(label, clear);
               fields.append(actions);
@@ -2504,14 +2571,14 @@
           var description = wishElement('div');
           description.append(wishElement('b', '', '本池数据重置'), wishElement('p', '',
             '清除本池保底、累计统计、获得记录和返还，保留卡池配置。清除的物品将从全账号持有量扣除。'));
-          var resetButton = wishButton('danger-button', '重置本池', function () { resetRecord(key); });
+          var resetButton = wishButton('danger-button', '重置本池', function () { resetRecords([key], modeLabels[key]); });
           reset.append(description, resetButton);
           panel.append(reset);
 
           var starting = wishElement('section', 'settings-block');
           starting.append(settingsHeading('起始状态自定义'));
           var inputs = wishElement('div', 'settings-page-fields');
-          form.fields.fivePity = numberSetting(key === 'weapon' ? 79 : 89);
+          form.fields.fivePity = numberSetting(WishEngine.fivePityLimit(key) - 1);
           form.fields.fourPity = numberSetting(99);
           inputs.append(fieldLabel('起始五星水位', form.fields.fivePity), fieldLabel('起始四星水位', form.fields.fourPity));
           if (key === 'weapon') {
@@ -2544,15 +2611,18 @@
             selectOptions(form.source, choices, banner ? (banner.custom ? 'custom' : 'preset') : 'none');
           }
           loadPoolForm(form, banner || pool.config || WishBanners.current.standard);
-          Object.entries(form.fields).forEach(function (entry) {
-            if (entry[1].type === 'checkbox') entry[1].checked = pool.state[entry[0]];
-            else entry[1].value = pool.state[entry[0]];
-          });
-          if (form.target) {
-            refreshDraftTargets(form, banner ? pool.targetId : '');
-            form.fate.value = form.target.value ? pool.state.fatePoints : 0;
-          }
+          if (form.target) refreshDraftTargets(form, banner ? pool.targetId : '');
+          syncPoolStartingState(form);
         });
+      }
+
+      function syncPoolStartingState(form) {
+        var state = save.modes[form.key].state;
+        Object.entries(form.fields).forEach(function (entry) {
+          if (entry[1].type === 'checkbox') entry[1].checked = state[entry[0]];
+          else entry[1].value = state[entry[0]];
+        });
+        if (form.fate) form.fate.value = form.target.value ? state.fatePoints : 0;
       }
 
       function sameLists(first, second) {
@@ -2647,40 +2717,98 @@
         }
       }
 
+      function renderSaveRecovery() {
+        id('save-recovery').hidden = !saveLoadFailed;
+        id('backup-export-original').hidden = !saveLoadFailed || unreadableSave === null;
+        if (saveLoadFailed) {
+          id('save-recovery-message').textContent = unreadableSave !== null
+            ? '本地存档无法读取，原始数据已保留。本次抽卡和设置仅在当前页面生效。可下载原始存档，或在设置中导入有效备份。'
+            : '无法访问浏览器存档。本次抽卡和设置仅在当前页面生效，可在设置中导出。';
+        }
+      }
+
+      function reportBackup(message, tone) {
+        id('backup-status').textContent = message;
+        showToast(message, tone);
+      }
+
       function bindSaveEvents() {
+        renderSaveRecovery();
+        id('backup-export-original').addEventListener('click', function () {
+          if (unreadableSave === null) return;
+          downloadSaveFile(unreadableSave, 'genshin-wish-original-save');
+          showToast('已导出原始存档');
+        });
         id('backup-export').addEventListener('click', function () {
-          downloadSave(WishSession.exportSave(currentSave()));
-          id('backup-status').textContent = '已导出存档。请保留此文件，用于跨域名或跨设备恢复。';
+          try {
+            downloadSave(WishSession.exportSave(currentSave()));
+            reportBackup('已导出存档。请保留此文件，用于跨域名或跨设备恢复。');
+          } catch (error) {
+            reportBackup('未导出：' + error.message, 'error');
+          }
         });
         id('backup-import').addEventListener('change', async function (event) {
           var file = event.target.files[0]; if (!file) return;
+          var button = id('backup-import-open');
+          if (button.disabled) return;
+          button.disabled = true;
           try {
             if (file.size > 5 * 1024 * 1024) throw new Error('存档超过 5 MB 限制');
             var saved = WishSession.readSave(JSON.parse(await file.text()));
-            if (!confirm('导入会覆盖四种祈愿的保底、累计统计、配置和获得记录。建议先导出当前存档。确定导入？')) return;
-            var previous = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
-            if (previous) localStorage.setItem(STORAGE_KEY + '-before-import', previous);
+            if (!confirm('导入会覆盖四池的保底、累计统计、配置及获得记录，也会替换设置中未保存的卡池修改。确定导入？')) {
+              reportBackup('已取消导入存档', 'info');
+              return;
+            }
+            var previous = readStoredSave();
+            if (previous !== null) localStorage.setItem(STORAGE_KEY + '-before-import', previous);
             localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
-            location.reload();
-          } catch (error) { id('backup-status').textContent = '未导入：' + error.message; }
-          finally { event.target.value = ''; }
+            if (pulling) {
+              window.clearTimeout(wishTimer);
+              pulling = false;
+            }
+            applyLoadedSave(saved);
+            syncPublishedBanners();
+            lastBatches = {};
+            saveLoadFailed = false;
+            unreadableSave = null;
+            renderSaveRecovery();
+            if (id('settings-modal').hidden) populateSettings(catalogs);
+            else syncSettings();
+            updateSelectionPreviews();
+            switchWishMode(activeMode, false);
+            reportBackup('存档已导入，四池数据已更新');
+          } catch (error) {
+            reportBackup('未导入：' + error.message, 'error');
+          } finally {
+            button.disabled = false;
+            event.target.value = '';
+          }
         });
       }
       function downloadSave(value) {
-        var url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], {type: 'application/json'}));
-        var link = document.createElement('a'); link.href = url; link.download = 'genshin-wish-save-' + new Date().toISOString().slice(0,10) + '.json'; link.click();
+        downloadSaveFile(JSON.stringify(value, null, 2), 'genshin-wish-save');
+      }
+      function downloadSaveFile(contents, filename) {
+        var url = URL.createObjectURL(new Blob([contents], {type: 'application/json'}));
+        var link = document.createElement('a'); link.href = url; link.download = filename + '-' + new Date().toISOString().slice(0,10) + '.json'; link.click();
         setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
       }
 
-      loadData();
-      ['weapon', 'standard'].forEach(function (key) {
-        var preset = WishBanners.current[key];
-        if (!save.modes[key].config.custom) save = WishSession.setBanner(save, key, preset.id, preset);
-      });
-      var publishedChronicled = activeChronicled();
-      if (publishedChronicled && save.modes.chronicled.bannerId === publishedChronicled.id && !save.modes.chronicled.config?.custom) {
-        save = WishSession.setBanner(save, 'chronicled', publishedChronicled.id, publishedChronicled);
+      function syncPublishedBanners() {
+        ['weapon', 'standard'].forEach(function (key) {
+          var preset = WishBanners.current[key];
+          if (!save.modes[key].config.custom) save = WishSession.setBanner(save, key, preset.id, preset);
+        });
+        var publishedChronicled = activeChronicled();
+        if (publishedChronicled && save.modes.chronicled.bannerId === publishedChronicled.id && !save.modes.chronicled.config?.custom) {
+          save = WishSession.setBanner(save, 'chronicled', publishedChronicled.id, publishedChronicled);
+        }
       }
+
+      try { animationsEnabled = localStorage.getItem(ANIMATIONS_KEY) !== 'off'; } catch (error) { /* Use the default. */ }
+      applyAnimationPreference(animationsEnabled);
+      loadData();
+      syncPublishedBanners();
       setupCurrentBanners();
       setupSelectionPreviews();
       setupPoolSettings();

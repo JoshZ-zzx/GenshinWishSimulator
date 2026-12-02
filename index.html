@@ -7,7 +7,7 @@
   <meta name="description" content="原神祈愿模拟器，支持角色、武器、集录与常驻祈愿，提供自定义卡池、保底、定轨、统计和获得记录。">
   <title>原神祈愿模拟器 · 独立版</title>
 
-  <link rel="stylesheet" href="./css/style.css?v=wish-sky">
+  <link rel="stylesheet" href="./css/style.css?v=general-settings">
 </head>
 
 <body>
@@ -60,6 +60,11 @@
         </button>
       </div>
     </header>
+
+    <div id="save-recovery" class="save-recovery" hidden>
+      <p id="save-recovery-message" role="status"></p>
+      <button id="backup-export-original" class="secondary-button" type="button" hidden>下载原始存档</button>
+    </div>
 
     <section
       id="character-roster"
@@ -136,9 +141,11 @@
     </section>
 
     <nav
+      id="wish-mode-tabs"
       class="mode-tabs"
       aria-label="主菜单"
     >
+      <span id="wish-mode-indicator" class="mode-tab-indicator" aria-hidden="true"></span>
       <button class="mode-tab" type="button" data-wish-mode="character" aria-pressed="true">角色祈愿</button>
       <button class="mode-tab" type="button" data-wish-mode="weapon" aria-pressed="false">武器祈愿</button>
       <button class="mode-tab" type="button" data-wish-mode="chronicled" aria-pressed="false">集录祈愿</button>
@@ -283,6 +290,12 @@
           </div>
 
           <div class="pity-item">
+            <span class="pity-label">全池累计祈愿</span>
+            <b id="all-wishes" class="pity-value"></b>
+            <small id="all-wishes-primogems" class="pity-detail"></small>
+          </div>
+
+          <div class="pity-item">
             <span class="pity-label">
               本轮追 UP
             </span>
@@ -340,22 +353,6 @@
 
             <small
               id="five-count-detail"
-              class="pity-detail"
-            ></small>
-          </div>
-
-          <div class="pity-item">
-            <span class="pity-label">
-              手气评估
-            </span>
-
-            <b
-              id="luck-level"
-              class="pity-value luck-value"
-            ></b>
-
-            <small
-              id="luck-detail"
               class="pity-detail"
             ></small>
           </div>
@@ -441,6 +438,7 @@
 
       <div class="settings-workspace">
         <nav class="settings-nav" role="tablist" aria-label="设置分类" aria-orientation="vertical">
+          <button id="settings-tab-general" type="button" role="tab" aria-selected="false" aria-controls="settings-panel-general" tabindex="-1" data-settings-page="general">通用</button>
           <button id="settings-tab-character" type="button" role="tab" aria-selected="true" aria-controls="settings-panel-banner" tabindex="0" data-settings-page="character">限定五星角色祈愿</button>
           <button id="settings-tab-weapon" type="button" role="tab" aria-selected="false" aria-controls="settings-panel-weapon" tabindex="-1" data-settings-page="weapon">武器祈愿</button>
           <button id="settings-tab-chronicled" type="button" role="tab" aria-selected="false" aria-controls="settings-panel-chronicled" tabindex="-1" data-settings-page="chronicled">集录祈愿</button>
@@ -448,6 +446,20 @@
           <button id="settings-tab-catalog" type="button" role="tab" aria-selected="false" aria-controls="settings-panel-catalog" tabindex="-1" data-settings-page="catalog">角色与武器库</button>
         </nav>
         <div class="settings-content">
+          <section id="settings-panel-general" class="settings-page" role="tabpanel" aria-labelledby="settings-tab-general" hidden>
+            <header class="settings-page-head"><h3>通用</h3></header>
+            <label class="settings-toggle">
+              <span>
+                <b>页面动画</b>
+                <small id="animation-description">控制切池、祈愿结果和通知等动效。开启时仍遵循系统的减少动态效果设置。</small>
+              </span>
+              <input id="animations-enabled" type="checkbox" role="switch" aria-label="页面动画" aria-describedby="animation-description" checked>
+            </label>
+            <div class="save-reset-zone">
+              <div><b>全部卡池数据重置</b><p>清除四池的保底、累计统计、获得记录和返还，保留卡池配置和定轨目标。</p></div>
+              <button id="reset-all-records" class="danger-button" type="button">重置所有卡池</button>
+            </div>
+          </section>
           <section id="settings-panel-banner" class="settings-page" role="tabpanel" aria-labelledby="settings-tab-character"><header class="settings-page-head"><h3>卡池配置</h3></header><div class="settings-page-fields">
 
         <label class="field">
@@ -612,12 +624,12 @@
             </label>
 
             <label class="field">
-              <span>小保底连续歪</span>
+              <span>起始捕获明光计数</span>
               <select id="settings-radiance-losses">
-                <option value="0">0 次</option>
-                <option value="1">1 次</option>
-                <option value="2">2 次</option>
-                <option value="3">3 次</option>
+                <option value="0">0</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3（下次小保底触发）</option>
               </select>
             </label>
 
@@ -807,17 +819,9 @@
       <details class="settings-backup">
         <summary>存档与迁移</summary>
         <div class="save-actions"><button id="backup-export" class="primary-button" type="button">导出完整存档</button><button id="backup-import-open" class="secondary-button" type="button">导入存档</button><input id="backup-import" type="file" accept=".json,application/json" hidden><a href="https://joshzhangzzx.top/GenshinMigration.html" target="_blank" rel="noopener">从 ToolBox 迁移旧存档 ↗</a></div>
-      <p id="backup-status" role="status" aria-live="polite">导入导出包含四池，使用已保存的数据。</p>
+      <p id="backup-status">导入导出包含四池，使用已保存的数据。</p>
       </details>
-      <footer class="modal-foot settings-footer"><p>所有分类的修改统一保存。</p>
-        <button
-          id="settings-cancel" class="secondary-button"
-          type="button"
-          data-close="settings-modal"
-        >
-          取消
-        </button>
-
+      <footer class="modal-foot settings-footer"><p>卡池配置统一保存。动画设置和数据重置即时生效。</p>
         <button
           id="settings-save"
           class="primary-button"
@@ -967,9 +971,9 @@
 
         <p>
           <b>捕获明光</b>
-          普通小保底原本会歪时，基础转化率按 6% 模拟；
-          连续实际歪两轮后，下一次小保底的综合 UP 概率为 75%；
-          连续实际歪三轮后，下次小保底直接触发捕获明光。
+          仅角色祈愿使用 5.0 概率表的计数模型。计数为 0–2 时，小保底有 50% 概率命中当期 UP。
+          小保底歪后计数加 1，直接命中后减 1（最低为 0），大保底命中时计数保持原值。
+          计数为 3 时，下次小保底必定触发明光，获得当期 UP 后计数回到 1。
         </p>
 
         <p>
@@ -986,28 +990,21 @@
 
         <p>
           <b>武器祈愿五星</b>
-          基础概率为 0.7%，第 80 抽必出五星。五星小保底有 75% 概率命中当期 UP。
+          基础概率为 0.7%，第 63 抽起每抽提高 7 个百分点，拟合曲线在第 77 抽达到 100%。官方公示上限为 80 抽。
+          五星小保底有 75% 概率命中当期 UP，抽到常驻五星后下个五星必为当期 UP。
           定轨后获得任何非目标五星都会积 1 点命定值，下一五星必为定轨武器。
+          取消定轨会清空命定值，当期 UP 保底继续保留。
         </p>
 
         <p>
           <b>集录和常驻祈愿五星</b>
-          基础概率均为 0.6%，第 90 抽必出五星。集录先定轨，五星仅在目标类别内抽取。
+          基础概率均为 0.6%，第 74 抽起使用软保底曲线，第 90 抽必出五星。集录先定轨，五星仅在目标类别内抽取。
           池内有同类别的其他五星时，首次命中目标的概率为 50%。抽到非目标五星后，下次出金必为定轨目标。
-          常驻使用相遇之缘，有独立水位。
-        </p>
-
-        <p>
-          <b>手气评估</b>
-          综合平均五星水位、UP 命中率和四星水位生成 0–100 分娱乐评级；
-          新增统计只记录本版本之后的祈愿，样本越多，评级越稳定。
+          常驻使用相遇之缘，有独立水位。五星掉落涵盖常驻角色和武器。
         </p>
 
         <p class="note">
-          重要说明：官方公开了基础概率、综合概率、硬保底、大小保底和捕获明光的
-          关键规则，但没有公开完整服务器代码、软保底逐抽曲线及全部池内权重。
-          本工具对未公开部分采用社区最常见的统计拟合，因此可高度模拟，
-          不能声称与服务器随机实现逐位一致。仅供娱乐。
+          逐抽软保底和明光计数采用社区模型，模拟概率以 5.0 概率表为参考，仅供娱乐。
         </p>
       </div>
 
@@ -1023,13 +1020,18 @@
     </section>
   </div>
 
-  <div
-    id="toast"
-    class="toast"
-    role="status"
-    aria-live="polite"
-    hidden
-  ></div>
+  <div id="notifications">
+    <div id="toast" class="toast" hidden>
+      <span id="toast-icon" class="toast-icon" aria-hidden="true"></span>
+      <div class="toast-copy">
+        <strong id="toast-title"></strong>
+        <p id="toast-message"></p>
+      </div>
+      <button id="toast-close" class="toast-close" type="button" aria-label="关闭通知">×</button>
+    </div>
+    <div id="toast-status" class="visually-hidden" role="status"></div>
+    <div id="toast-alert" class="visually-hidden" role="alert"></div>
+  </div>
 
   <template id="featured-five-template">
     <span class="featured-avatar" aria-hidden="true"></span>
@@ -1043,12 +1045,12 @@
     </span>
   </template>
 
-  <script defer src="./data/images.js?v=9542d3af02c3"></script>
+  <script defer src="./data/images.js?v=ae85226873fb"></script>
 <script defer src="./data/catalog.js?v=preview-candidates"></script>
 <script defer src="./data/banners.js?v=step3"></script>
-<script defer src="./js/engine.js?v=step4"></script>
-<script defer src="./js/session.js?v=preview-candidates"></script>
-<script defer src="./js/app.js?v=preview-candidates"></script>
+<script defer src="./js/engine.js?v=wish-probability-5"></script>
+<script defer src="./js/session.js?v=wish-probability-5"></script>
+<script defer src="./js/app.js?v=general-settings"></script>
 </body>
 </html>
 

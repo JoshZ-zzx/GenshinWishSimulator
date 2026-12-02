@@ -192,7 +192,7 @@ var WishSession = (function (engine, banners, catalog) {
         state[name] = input;
       }
     }
-    state.fivePity = Math.min(key === 'weapon' ? 79 : 89, state.fivePity);
+    state.fivePity = Math.min(engine.fivePityLimit(key) - 1, state.fivePity);
     state.fourPity = Math.min(99, state.fourPity);
     state.radianceLosses = key === 'character' ? Math.min(3, state.radianceLosses) : 0;
     if (state.fatePoints !== undefined) state.fatePoints = Math.min(1, state.fatePoints);

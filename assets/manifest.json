@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-01",
+  "generatedAt": "2026-12-02",
   "note": "Non-official fan simulator. Game images and character designs belong to their respective rights holders. Source URLs record provenance, not a grant of license. Images resized and encoded to WebP for this site.",
   "assets": [
     {
@@ -2646,149 +2646,149 @@
     },
     {
       "name": "冰",
+      "filename": "cryo",
       "urls": [
-        "https://raw.githubusercontent.com/FylzX/genshinpull/main/public/elements/cryo.webp",
-        "https://static.wikia.nocookie.net/gensin-impact/images/8/88/Element_Cryo.png"
+        "https://patchwiki.biligame.com/images/ys/e/eb/5g6eg7a5hdyk2izxrhqg6suphjh983u.png"
       ],
       "type": "elements",
       "path": "assets/elements/cryo.webp",
-      "source": "https://raw.githubusercontent.com/FylzX/genshinpull/main/public/elements/cryo.webp",
+      "source": "https://patchwiki.biligame.com/images/ys/e/eb/5g6eg7a5hdyk2izxrhqg6suphjh983u.png",
       "originalSize": [
-        60,
-        60
+        400,
+        400
       ],
       "size": [
-        60,
-        60
+        64,
+        64
       ],
-      "bytes": 618,
-      "sha256": "7fe6212d632d2e644e3a86b36a73e4c6bd43613904673799bbb0502c6487e5f1",
+      "bytes": 3380,
+      "sha256": "7c2c00f2019ee601a4b01ed1ec6d78fa5cf00d8a166ad8ed0448be0061bf7c23",
       "encoding": "WebP"
     },
     {
       "name": "岩",
+      "filename": "geo",
       "urls": [
-        "https://raw.githubusercontent.com/FylzX/genshinpull/main/public/elements/geo.webp",
-        "https://static.wikia.nocookie.net/gensin-impact/images/4/4a/Element_Geo.png"
+        "https://patchwiki.biligame.com/images/ys/c/cc/dyh0qx9nbgq4qcy7ytddke7hdt3gicm.png"
       ],
       "type": "elements",
       "path": "assets/elements/geo.webp",
-      "source": "https://raw.githubusercontent.com/FylzX/genshinpull/main/public/elements/geo.webp",
+      "source": "https://patchwiki.biligame.com/images/ys/c/cc/dyh0qx9nbgq4qcy7ytddke7hdt3gicm.png",
       "originalSize": [
-        60,
-        60
+        400,
+        400
       ],
       "size": [
-        60,
-        60
+        64,
+        64
       ],
-      "bytes": 598,
-      "sha256": "c0a3bb65905c723c24a2f0cf54dd250254d899b49c7b98819cacdb595884558d",
+      "bytes": 3042,
+      "sha256": "75f206ef168ab8e453343d97a380b5ed3da283f8e645695b110e2a9ebec8e352",
       "encoding": "WebP"
     },
     {
       "name": "水",
+      "filename": "hydro",
       "urls": [
-        "https://raw.githubusercontent.com/FylzX/genshinpull/main/public/elements/hydro.webp",
-        "https://static.wikia.nocookie.net/gensin-impact/images/3/35/Element_Hydro.png"
+        "https://patchwiki.biligame.com/images/ys/a/a9/okiqd77ie0p6vyu1cz80rn8mh0m9b0w.png"
       ],
       "type": "elements",
       "path": "assets/elements/hydro.webp",
-      "source": "https://raw.githubusercontent.com/FylzX/genshinpull/main/public/elements/hydro.webp",
+      "source": "https://patchwiki.biligame.com/images/ys/a/a9/okiqd77ie0p6vyu1cz80rn8mh0m9b0w.png",
       "originalSize": [
-        60,
-        60
+        400,
+        400
       ],
       "size": [
-        60,
-        60
+        64,
+        64
       ],
-      "bytes": 636,
-      "sha256": "c76479521d76f85703859c228fdd85c7630f65f308bf965648c24e8fbb6dd92f",
+      "bytes": 3252,
+      "sha256": "d45eafe1dd0e57801e4adcb80cb4543518ff0eaf55cb62d49c4f03c6d272b093",
       "encoding": "WebP"
     },
     {
       "name": "火",
+      "filename": "pyro",
       "urls": [
-        "https://raw.githubusercontent.com/FylzX/genshinpull/main/public/elements/pyro.webp",
-        "https://static.wikia.nocookie.net/gensin-impact/images/e/e8/Element_Pyro.png"
+        "https://patchwiki.biligame.com/images/ys/2/2e/1m47w1e73zyori1tb4em9e74lkltt6s.png"
       ],
       "type": "elements",
       "path": "assets/elements/pyro.webp",
-      "source": "https://raw.githubusercontent.com/FylzX/genshinpull/main/public/elements/pyro.webp",
+      "source": "https://patchwiki.biligame.com/images/ys/2/2e/1m47w1e73zyori1tb4em9e74lkltt6s.png",
       "originalSize": [
-        60,
-        60
+        400,
+        400
       ],
       "size": [
-        60,
-        60
+        64,
+        64
       ],
-      "bytes": 620,
-      "sha256": "1a15d70641d211009d115290508f9bfedecc3f98b857da1c12809c024e1ae2dc",
+      "bytes": 3690,
+      "sha256": "afabcfe7668ac41affa3d43d030db8cc4920e2d79d2c01a9ca683e98963216b8",
       "encoding": "WebP"
     },
     {
       "name": "草",
+      "filename": "dendro",
       "urls": [
-        "https://raw.githubusercontent.com/FylzX/genshinpull/main/public/elements/dendro.webp",
-        "https://static.wikia.nocookie.net/gensin-impact/images/f/f4/Element_Dendro.png"
+        "https://patchwiki.biligame.com/images/ys/c/ca/dmgt70p4e9epw91ljaoyviwjjdla1g7.png"
       ],
       "type": "elements",
       "path": "assets/elements/dendro.webp",
-      "source": "https://raw.githubusercontent.com/FylzX/genshinpull/main/public/elements/dendro.webp",
+      "source": "https://patchwiki.biligame.com/images/ys/c/ca/dmgt70p4e9epw91ljaoyviwjjdla1g7.png",
       "originalSize": [
-        60,
-        60
+        400,
+        400
       ],
       "size": [
-        60,
-        60
+        64,
+        64
       ],
-      "bytes": 582,
-      "sha256": "d8a6be9dd81865c24732fcb7c960477d022394a0c8d76435426a0d878b6398f5",
+      "bytes": 3322,
+      "sha256": "98a95aa1cc3efceb58616d65826412257d8d08c9e26bc8a62ea1a33141880ec3",
       "encoding": "WebP"
     },
     {
       "name": "雷",
+      "filename": "electro",
       "urls": [
-        "https://raw.githubusercontent.com/FylzX/genshinpull/main/public/elements/electro.webp",
-        "https://static.wikia.nocookie.net/gensin-impact/images/7/73/Element_Electro.png"
+        "https://patchwiki.biligame.com/images/ys/a/af/bvgkk8noastajq7gbsapbszo1rkek6p.png"
       ],
       "type": "elements",
       "path": "assets/elements/electro.webp",
-      "source": "https://raw.githubusercontent.com/FylzX/genshinpull/main/public/elements/electro.webp",
+      "source": "https://patchwiki.biligame.com/images/ys/a/af/bvgkk8noastajq7gbsapbszo1rkek6p.png",
       "originalSize": [
-        60,
-        60
+        400,
+        400
       ],
       "size": [
-        60,
-        60
+        64,
+        64
       ],
-      "bytes": 550,
-      "sha256": "9277ec902946d8d4d7acba91d558757a575e18c25cc1097358c17aa98b49ed68",
+      "bytes": 3190,
+      "sha256": "1888202b75432188aca169b284171869ad6d4f4a503bc5bbdbf022abb7646dd8",
       "encoding": "WebP"
     },
     {
       "name": "风",
+      "filename": "anemo",
       "urls": [
-        "https://raw.githubusercontent.com/FylzX/genshinpull/main/public/elements/anemo.webp",
-        "https://static.wikia.nocookie.net/gensin-impact/images/a/a4/Element_Anemo.png"
+        "https://patchwiki.biligame.com/images/ys/a/af/lema9k39oklrmlw87pv0j2nl2ynzveg.png"
       ],
       "type": "elements",
       "path": "assets/elements/anemo.webp",
-      "source": "https://raw.githubusercontent.com/FylzX/genshinpull/main/public/elements/anemo.webp",
+      "source": "https://patchwiki.biligame.com/images/ys/a/af/lema9k39oklrmlw87pv0j2nl2ynzveg.png",
       "originalSize": [
-        60,
-        60
+        400,
+        400
       ],
       "size": [
-        60,
-        60
+        64,
+        64
       ],
-      "bytes": 640,
-      "sha256": "5a33fa5e8bb55bbc5ec1b79a0872b84206180faf757388678bc44f237169e377",
+      "bytes": 3322,
+      "sha256": "95b7699b51ba0f5340fc1b32499758549425c30eb659dc9d86e1b198d094b357",
       "encoding": "WebP"
     },
     {

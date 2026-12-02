@@ -1236,57 +1236,57 @@
   },
   {
     "name": "风",
+    "filename": "anemo",
     "urls": [
-      "https://raw.githubusercontent.com/FylzX/genshinpull/main/public/elements/anemo.webp",
-      "https://static.wikia.nocookie.net/gensin-impact/images/a/a4/Element_Anemo.png"
+      "https://patchwiki.biligame.com/images/ys/a/af/lema9k39oklrmlw87pv0j2nl2ynzveg.png"
     ],
     "type": "elements"
   },
   {
     "name": "岩",
+    "filename": "geo",
     "urls": [
-      "https://raw.githubusercontent.com/FylzX/genshinpull/main/public/elements/geo.webp",
-      "https://static.wikia.nocookie.net/gensin-impact/images/4/4a/Element_Geo.png"
+      "https://patchwiki.biligame.com/images/ys/c/cc/dyh0qx9nbgq4qcy7ytddke7hdt3gicm.png"
     ],
     "type": "elements"
   },
   {
     "name": "雷",
+    "filename": "electro",
     "urls": [
-      "https://raw.githubusercontent.com/FylzX/genshinpull/main/public/elements/electro.webp",
-      "https://static.wikia.nocookie.net/gensin-impact/images/7/73/Element_Electro.png"
+      "https://patchwiki.biligame.com/images/ys/a/af/bvgkk8noastajq7gbsapbszo1rkek6p.png"
     ],
     "type": "elements"
   },
   {
     "name": "草",
+    "filename": "dendro",
     "urls": [
-      "https://raw.githubusercontent.com/FylzX/genshinpull/main/public/elements/dendro.webp",
-      "https://static.wikia.nocookie.net/gensin-impact/images/f/f4/Element_Dendro.png"
+      "https://patchwiki.biligame.com/images/ys/c/ca/dmgt70p4e9epw91ljaoyviwjjdla1g7.png"
     ],
     "type": "elements"
   },
   {
     "name": "水",
+    "filename": "hydro",
     "urls": [
-      "https://raw.githubusercontent.com/FylzX/genshinpull/main/public/elements/hydro.webp",
-      "https://static.wikia.nocookie.net/gensin-impact/images/3/35/Element_Hydro.png"
+      "https://patchwiki.biligame.com/images/ys/a/a9/okiqd77ie0p6vyu1cz80rn8mh0m9b0w.png"
     ],
     "type": "elements"
   },
   {
     "name": "火",
+    "filename": "pyro",
     "urls": [
-      "https://raw.githubusercontent.com/FylzX/genshinpull/main/public/elements/pyro.webp",
-      "https://static.wikia.nocookie.net/gensin-impact/images/e/e8/Element_Pyro.png"
+      "https://patchwiki.biligame.com/images/ys/2/2e/1m47w1e73zyori1tb4em9e74lkltt6s.png"
     ],
     "type": "elements"
   },
   {
     "name": "冰",
+    "filename": "cryo",
     "urls": [
-      "https://raw.githubusercontent.com/FylzX/genshinpull/main/public/elements/cryo.webp",
-      "https://static.wikia.nocookie.net/gensin-impact/images/8/88/Element_Cryo.png"
+      "https://patchwiki.biligame.com/images/ys/e/eb/5g6eg7a5hdyk2izxrhqg6suphjh983u.png"
     ],
     "type": "elements"
   },

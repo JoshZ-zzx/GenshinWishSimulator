@@ -51,7 +51,9 @@ node --test tests/*.test.cjs
 
 ## 概率模型与素材
 
-角色池沿用现有捕获明光模型。武器池区分当期 UP 保底与定轨命定值，抽中另一把 UP 时按偏离定轨记账。集录五星按定轨类别抽取，常驻采用公开的角色与武器概率口径。逐抽软保底使用拟合曲线。 [官方祈愿概率](https://sdk.hoyoverse.com/hk4e/announcement/index.html?announcement_version=2.48&auth_appid=announcement&bundle_id=hk4e_global&country=US&game=hk4e&game_biz=hk4e_global&lang=en&platform=cx&region=os_usa&sdk_presentation_style=fullscreen&sdk_screen_transparent=true) [武器定轨和捕获明光](https://genshin.hoyoverse.com/m/en/news/detail/125274) [集录祈愿说明](https://genshin.hoyoverse.com/en/news/detail/122695) [逐抽概率研究](https://www.hoyolab.com/article/497840/?lang=en-us)
+- 角色池使用 5.0 概率表的保守明光计数模型。计数 0–2 时小保底有 50% 概率命中 UP，歪后计数加 1，直接命中后减 1，大保底命中时计数保持原值。计数为 3 时下次小保底必触发明光，随后计数回到 1。旧档中的明光进度作为新模型的起始计数。 [5.0 概率表](https://www.bilibili.com/opus/1013639335863386147)
+- 武器池的五星拟合曲线从第 63 抽提高，第 77 抽达到 100%。当期 UP 保底与定轨命定值分开记录。取消定轨会清空命定值，并保留当期 UP 保底。旧档中超过 76 的五星水位会归到 76，下一抽必出五星。 [武器池曲线](https://github.com/OneBST/GGanalysis/blob/main/GGanalysis/games/genshin_impact/gacha_model.py#L61-L65) [武器定轨说明](https://genshin.hoyoverse.com/m/en/news/detail/125274)
+- 集录与常驻池采用第 74 抽起提升、第 90 抽必出五星的曲线。集录五星按定轨类别抽取，依靠命定值保底。常驻在常驻角色和武器中抽取，有独立水位。 [集录祈愿说明](https://genshin.hoyoverse.com/en/news/detail/122695)
 
 统计右侧的“获得记录”按卡池展示物品、星尘、星辉和无主的命星。命座和武器可精炼等级按四池总持有量计算。单池重置会清除该池的保底、统计、获得记录和返还，并更新总持有量。
 

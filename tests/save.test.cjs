@@ -10,14 +10,15 @@ const catalog = fs.readFileSync(path.join(__dirname, '../data/catalog.js'), 'utf
 const banners = fs.readFileSync(path.join(__dirname, '../data/banners.js'), 'utf8');
 const storageKey = 'test-save';
 
-function harness() {
+function harness(entries = []) {
   const elements = new Map();
-  const storage = new Map();
+  const storage = new Map(entries);
   const downloads = [];
   const blobs = new Map();
+  const notices = [];
   function id(key) {
     if (!elements.has(key)) {
-      elements.set(key, { value: '', addEventListener(type, listener) { this[type] = listener; } });
+      elements.set(key, { hidden: true, value: '', addEventListener(type, listener) { this[type] = listener; } });
     }
     return elements.get(key);
   }
@@ -34,9 +35,21 @@ function harness() {
     },
     STORAGE_KEY: storageKey,
     LEGACY_STORAGE_KEY: storageKey + '-legacy',
-    localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
+    activeMode: 'weapon',
+    lastBatches: { weapon: ['previous'] },
+    pulling: false,
+    saveLoadFailed: false,
+    unreadableSave: null,
+    localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
     confirm: () => true,
-    location: { reload() { context.reloaded = true; } },
+    sanitizeCatalogs: structuredClone,
+    sanitizeElements: structuredClone,
+    sanitizeConfig: structuredClone,
+    activeChronicled() { return null; },
+    syncSettings() { context.settingsSynced = true; },
+    updateSelectionPreviews() {},
+    switchWishMode(mode, persist) { context.renderedMode = { mode, persist }; },
+    showToast(message, tone = 'success') { notices.push({ message, tone }); },
     Blob,
     URL: {
       createObjectURL(blob) {
@@ -60,10 +73,15 @@ function harness() {
   context.wishState = { ...context.DEFAULT_STATE, total: 89, fivePity: 89, guaranteed5: true };
   context.catalogs = context.DEFAULT_CATALOGS;
   context.elementMap = context.DEFAULT_ELEMENTS;
-  const start = app.indexOf('      function bindSaveEvents()');
-  const end = app.indexOf('      loadData();', start);
+  id('settings-modal').hidden = false;
+  const load = app.indexOf('      function readStoredSave()');
+  const afterSave = app.indexOf('      function randomUnit()', load);
+  context.clone = structuredClone;
+  vm.runInContext(app.slice(load, afterSave) + '\nloadData();', context);
+  const start = app.indexOf('      function renderSaveRecovery()');
+  const end = app.indexOf('      try { animationsEnabled', start);
   vm.runInContext(app.slice(start, end) + '\nbindSaveEvents();', context);
-  return { context, id, storage, downloads };
+  return { context, id, storage, downloads, notices };
 }
 
 async function importFile(h, file) {
@@ -89,7 +107,13 @@ test('a complete exported JSON file can be reimported and preserves the previous
   await importFile(destination, file);
   assert.deepEqual(JSON.parse(destination.storage.get(storageKey)), expected);
   assert.equal(destination.storage.get(storageKey + '-before-import'), 'previous');
-  assert.equal(destination.context.reloaded, true);
+  assert.equal(destination.context.settingsSynced, true);
+  assert.equal(destination.context.wishState.total, expected.modes.character.state.total);
+  assert.equal(destination.context.renderedMode.mode, 'weapon');
+  assert.equal(destination.context.renderedMode.persist, false);
+  assert.deepEqual(Object.keys(destination.context.lastBatches), []);
+  assert.equal(destination.id('settings-modal').hidden, false);
+  assert.deepEqual(destination.notices.at(-1), { message: '存档已导入，四池数据已更新', tone: 'success' });
 });
 
 test('import continues to accept legacy saves without an envelope', async () => {
@@ -105,7 +129,8 @@ test('import continues to accept legacy saves without an envelope', async () => 
   assert.equal(saved.modes.character.state.guaranteed5, true);
   assert.deepEqual(saved.modes.character.obtained, {});
   assert.ok(saved.modes.weapon.config);
-  assert.equal(h.context.reloaded, true);
+  assert.equal(h.context.wishState.fivePity, 89);
+  assert.equal(h.id('settings-modal').hidden, false);
 });
 
 test('invalid or oversized saves do not overwrite current data', async () => {
@@ -122,5 +147,35 @@ test('invalid or oversized saves do not overwrite current data', async () => {
     assert.equal(h.storage.get(storageKey), 'previous');
     assert.equal(h.storage.has(storageKey + '-before-import'), false);
     assert.match(h.id('backup-status').textContent, /未导入/);
+    assert.equal(h.notices.at(-1).tone, 'error');
+    assert.equal(h.id('settings-modal').hidden, false);
+  }
+});
+
+test('unreadable current and legacy saves survive automatic writes and can be downloaded verbatim', async () => {
+  for (const [key, raw] of [
+    [storageKey, '{broken json'],
+    [storageKey, ''],
+    [storageKey + '-legacy', '{"format":"teyvat-wish-save","version":99,"data":{}}']
+  ]) {
+    const h = harness([[key, raw]]);
+    assert.equal(h.id('save-recovery').hidden, false);
+    assert.match(h.id('save-recovery-message').textContent, /原始数据已保留/);
+    h.context.wishState.total = 1;
+    h.context.saveData();
+    assert.equal(h.context.save.modes.character.state.total, 1);
+    assert.deepEqual([...h.storage], [[key, raw]]);
+
+    const original = h.id('backup-export-original');
+    assert.equal(original.hidden, false);
+    original.click();
+    assert.equal(await h.downloads[0].file.text(), raw);
+
+    const valid = new Blob([JSON.stringify(WishSession.exportSave(WishSession.createSave()))]);
+    await importFile(h, valid);
+    assert.equal(h.storage.get(storageKey + '-before-import'), raw);
+    assert.equal(h.id('save-recovery').hidden, true);
+    assert.equal(h.context.saveLoadFailed, false);
+    assert.equal(h.id('settings-modal').hidden, false);
   }
 });

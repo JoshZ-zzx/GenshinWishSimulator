@@ -68,26 +68,31 @@ test('five-star hard pity takes precedence and the postponed four-star consumes 
   assert.deepEqual(four.state, { ...five.state, fivePity: 1, fourPity: 0, guaranteed4: false });
 });
 
-test('Capturing Radiance preserves the base, increased and forced conversion paths', () => {
+test('Capturing Radiance counts losses, subtracts ordinary wins and resets to one when triggered', () => {
   const mustRollFive = { ...defaultState, fivePity: 89 };
-  for (const [losses, rolls, mechanism] of [
-    [0, [.999, .5, .059], '基础概率'],
-    [2, [.999, .5, .499], '高概率转化'],
-    [3, [.999], '必定触发']
-  ]) {
-    const { item, state } = draw({ ...mustRollFive, radianceLosses: losses }, rolls);
-    assert.equal(item.name, config.up5);
-    assert.ok(item.mechanism.includes(mechanism));
-    assert.equal(state.radianceLosses, 0);
-    assert.equal(state.guaranteed5, false);
+  for (const [counter, afterWin] of [[0, 0], [1, 0], [2, 1]]) {
+    const start = { ...mustRollFive, radianceLosses: counter };
+    const won = draw(start, [.999, .499]);
+    assert.equal(won.item.name, config.up5);
+    assert.match(won.item.mechanism, /50\/50 未歪/);
+    assert.equal(won.state.radianceLosses, afterWin);
+    assert.equal(won.state.guaranteed5, false);
+
+    const lost = draw(start, [.999, .5, .9], { ...config, standard5: [config.up5] });
+    assert.equal(lost.item.name, config.standard5[1]);
+    assert.equal(lost.item.isUp, false);
+    assert.equal(lost.state.guaranteed5, true);
+    assert.equal(lost.state.radianceLosses, counter + 1);
   }
 
-  const customBanner = { ...config, standard5: [config.up5] };
-  const lost = draw({ ...mustRollFive, radianceLosses: 2 }, [.999, .5, .5, .9], customBanner);
-  assert.equal(lost.item.name, config.standard5[1]);
-  assert.equal(lost.item.isUp, false);
-  assert.equal(lost.state.guaranteed5, true);
-  assert.equal(lost.state.radianceLosses, 3);
+  const guaranteed = draw({ ...mustRollFive, guaranteed5: true, radianceLosses: 3 }, [.999]);
+  assert.match(guaranteed.item.mechanism, /大保底/);
+  assert.equal(guaranteed.state.radianceLosses, 3);
+  const radiance = draw({ ...guaranteed.state, fivePity: 89 }, [.999]);
+  assert.equal(radiance.item.name, config.up5);
+  assert.match(radiance.item.mechanism, /捕获明光.*必定触发/);
+  assert.equal(radiance.state.radianceLosses, 1);
+  assert.equal(radiance.state.guaranteed5, false);
 });
 
 test('off-banner four-star paths and three-star drops preserve their types and update pity', () => {

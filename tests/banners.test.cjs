@@ -25,11 +25,14 @@ function harness(saved, rolls = []) {
     window: { setTimeout(callback) { callback(); } },
     STORAGE_KEY: 'test',
     LEGACY_STORAGE_KEY: 'test-legacy',
-    localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
+    saveLoadFailed: false,
+    localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
     pulling: false,
     activeMode: 'character',
     lastBatches: {},
+    wishTimer: 0,
     canWish() { return true; },
+    motionEnabled() { return true; },
     setWishButtonsDisabled() {},
     randomUnit() {
       assert.ok(rolls.length, 'consumed an unexpected random value');
@@ -154,7 +157,7 @@ test('a legacy save can draw, carry both guarantees through a switch, and reload
     }
   };
   const rolls = [
-    .99, .75, .75, .0, // Five-star hard pity, losing the 50/50 and Radiance checks.
+    .99, .75, .0, // Five-star hard pity, losing the 50/50 and picking an off-banner character.
     .99, .0, .001, // Postponed four-star, then a guaranteed featured five-star.
     ...Array.from({ length: 8 }, () => [.99, .0]).flat()
   ];

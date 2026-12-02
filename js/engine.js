@@ -1,8 +1,12 @@
 var WishEngine = (function (catalog) {
   "use strict";
 
+  function fivePityLimit(mode) {
+    return mode === "weapon" ? 77 : 90;
+  }
+
   function fiveRate(nextPity) {
-    if (nextPity >= 90) return 1;
+    if (nextPity >= fivePityLimit("character")) return 1;
     if (nextPity <= 73) return .006;
     return Math.min(1, .006 + .06 * (nextPity - 73));
   }
@@ -18,7 +22,7 @@ var WishEngine = (function (catalog) {
   }
 
   function rarityPrefix(rarity, pity) {
-    if (rarity === 5 && pity >= 90) return "五星硬保底 · ";
+    if (rarity === 5 && pity >= fivePityLimit("character")) return "五星硬保底 · ";
     if (rarity === 5 && pity >= 74) return "五星软保底 · ";
     if (rarity === 4 && pity >= 10) return "四星保底补发 · ";
     if (rarity === 4 && pity === 9) return "四星软保底 · ";
@@ -28,34 +32,28 @@ var WishEngine = (function (catalog) {
   function resolveFive(config, state, fallbackStandardFive, random, nextPity) {
     var name = config.up5;
     var mechanism = rarityPrefix(5, nextPity);
+    // Keep the original save key for the counter used by the 5.0 probability tables.
+    var radianceCounter = state.radianceLosses ?? 0;
 
     if (state.guaranteed5) {
       mechanism += "大保底：必定获得当期 UP";
       state.guaranteed5 = false;
-    } else if (state.radianceLosses >= 3) {
-      mechanism += "捕获明光：连续三次歪后必定触发";
-      state.radianceLosses = 0;
+    } else if (radianceCounter >= 3) {
+      mechanism += "捕获明光：明光计数达到 3，必定触发";
+      state.radianceLosses = 1;
     } else if (random() < .5) {
       mechanism += "小保底：50/50 未歪";
-      state.radianceLosses = 0;
+      state.radianceLosses = Math.max(0, radianceCounter - 1);
     } else {
-      var captureRate = state.radianceLosses >= 2 ? .5 : .06;
-      if (random() < captureRate) {
-        mechanism += state.radianceLosses >= 2
-          ? "捕获明光：连续两次歪后高概率转化"
-          : "捕获明光：基础概率转化为当期 UP";
-        state.radianceLosses = 0;
-      } else {
-        var standardPool = config.standard5.filter(function (character) {
-          return character !== config.up5;
-        });
-        if (!standardPool.length) standardPool = fallbackStandardFive;
-        name = pick(standardPool, random);
+      var standardPool = config.standard5.filter(function (character) {
+        return character !== config.up5;
+      });
+      if (!standardPool.length) standardPool = fallbackStandardFive;
+      name = pick(standardPool, random);
 
-        mechanism += "小保底歪：下个五星进入大保底";
-        state.guaranteed5 = true;
-        state.radianceLosses = Math.min(3, state.radianceLosses + 1);
-      }
+      mechanism += "小保底歪：下个五星进入大保底";
+      state.guaranteed5 = true;
+      state.radianceLosses = radianceCounter + 1;
     }
 
     state.fivePity = 0;
@@ -144,10 +142,10 @@ var WishEngine = (function (catalog) {
     return { item: item, state: nextState };
   }
 
-  // Fit the weapon soft-pity slope while keeping the published 80/10 caps.
+  // The reference weapon curve reaches 100% on pull 77.
   function weaponFiveRate(nextPity) {
-    if (nextPity >= 80) return 1;
-    return Math.min(.999, .007 + .07 * Math.max(0, nextPity - 62));
+    if (nextPity >= fivePityLimit("weapon")) return 1;
+    return (7 + 70 * Math.max(0, nextPity - 62)) / 1000;
   }
 
   function weaponFourRate(nextPity) {
@@ -253,7 +251,7 @@ var WishEngine = (function (catalog) {
     };
   }
 
-  return { fiveRate: fiveRate, fourRate: fourRate, resolveWish: resolveWish, resolvePoolWish: resolvePoolWish, targetOptions: targetOptions };
+  return { fivePityLimit: fivePityLimit, fiveRate: fiveRate, fourRate: fourRate, resolveWish: resolveWish, resolvePoolWish: resolvePoolWish, targetOptions: targetOptions };
 }(typeof module !== "undefined" && module.exports ? require("../data/catalog.js") : WishCatalog));
 
 if (typeof module !== "undefined" && module.exports) {

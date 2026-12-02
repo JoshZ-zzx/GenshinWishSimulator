@@ -30,6 +30,7 @@ const [chronicledTarget, chronicledOther] = current.chronicled.drops.fiveCharact
 test('custom starting state changes only the chosen pool and requires a target for Fate Points', () => {
   const original = fresh();
   const untracked = session.setStartingState(original, 'weapon', { fivePity: 79, fourPity: 9, guaranteed4: true, fatePoints: 1 });
+  assert.equal(untracked.modes.weapon.state.fivePity, 76);
   assert.equal(untracked.modes.weapon.state.fatePoints, 0);
   assert.equal(untracked.modes.weapon.state.guaranteed4, true);
   assert.equal(untracked.modes.standard, original.modes.standard);
@@ -39,13 +40,27 @@ test('custom starting state changes only the chosen pool and requires a target f
   const resumed = session.setStartingState(tracked, 'weapon', { fatePoints: 1 });
   const result = draw(resumed, 'weapon', [.9999]);
   assert.equal(result.results[0].itemId, weaponTarget);
+  assert.equal(result.results[0].pity, 77);
   assert.equal(result.save.modes.weapon.state.fatePoints, 0);
   assert.equal(result.save.modes.weapon.state.fourPity, 10);
 });
 
+test('weapon five-star soft pity starts at pull 63 and reaches certainty at pull 77', () => {
+  const initial = session.setTarget(fresh(), 'weapon', weaponTarget);
+  const beforeSoftPity = withState(initial, 'weapon', { fivePity: 61, fatePoints: 1 });
+  assert.equal(draw(beforeSoftPity, 'weapon', [.01, .1, .1]).results[0].rarity, 4);
+  const softPity = withState(initial, 'weapon', { fivePity: 62, fatePoints: 1 });
+  assert.equal(draw(softPity, 'weapon', [.0769]).results[0].itemId, weaponTarget);
+  assert.equal(draw(softPity, 'weapon', [.077, .1, .1]).results[0].rarity, 4);
+  const finalSoftPull = withState(initial, 'weapon', { fivePity: 75, fatePoints: 1 });
+  assert.equal(draw(finalSoftPull, 'weapon', [.99, .1, .1]).results[0].rarity, 4);
+  const hardPity = withState(initial, 'weapon', { fivePity: 76, fatePoints: 1 });
+  assert.equal(draw(hardPity, 'weapon', [.9999]).results[0].itemId, weaponTarget);
+});
+
 test('another featured weapon counts as featured and still earns a Fate Point for the tracked target', () => {
   let save = session.setTarget(fresh(), 'weapon', weaponTarget);
-  save = withState(save, 'weapon', { fivePity: 79, fourPity: 9 });
+  save = withState(save, 'weapon', { fivePity: 76, fourPity: 9 });
   const first = draw(save, 'weapon', [.9999, .1, .9]);
   assert.equal(first.results[0].itemId, otherWeapon);
   assert.equal(first.results[0].isFeatured, true);
@@ -62,18 +77,23 @@ test('another featured weapon counts as featured and still earns a Fate Point fo
   const stats = session.getStatistics(next.save, 'weapon');
   assert.equal(stats.lastUpPulls, 2);
   assert.equal(stats.averageUpPulls, 2);
-  assert.equal(stats.averageFivePity, 40.5);
+  assert.equal(stats.averageFivePity, 39);
   assert.equal(stats.upRate, .5);
   assert.equal(stats.offBannerRate, .5);
 });
 
 test('weapon pool UP guarantees are independent of the chosen target and survive a phase change', () => {
   let save = session.setTarget(fresh(), 'weapon', weaponTarget);
-  save = withState(save, 'weapon', { fivePity: 79, fourPity: 5, guaranteed4: true });
+  save = withState(save, 'weapon', { fivePity: 76, fourPity: 5, guaranteed4: true });
   const loss = draw(save, 'weapon', [.9999, .9, .1]);
   assert.equal(loss.results[0].isFeatured, false);
   assert.equal(loss.save.modes.weapon.state.guaranteed5, true);
   assert.equal(loss.save.modes.weapon.state.fatePoints, 1);
+  const cleared = session.setTarget(loss.save, 'weapon', null);
+  const retargeted = session.setTarget(cleared, 'weapon', weaponTarget);
+  assert.equal(retargeted.modes.weapon.state.fatePoints, 0);
+  assert.equal(retargeted.modes.weapon.state.guaranteed5, true);
+  assert.equal(draw(retargeted, 'weapon', [.001, .9]).results[0].itemId, otherWeapon);
   const changed = session.setBanner(loss.save, 'weapon', 'test-next-weapon', current.weapon);
   assert.equal(changed.modes.weapon.targetId, null);
   assert.deepEqual(changed.modes.weapon.state, { ...loss.save.modes.weapon.state, fatePoints: 0, upCyclePulls: 0 });
@@ -185,6 +205,24 @@ test('v1 migration preserves names, catalogs and summary; v2 restores all four m
   assert.equal(imported.modes.weapon.state.fatePoints, 1);
   delete envelope.data.modes.weapon;
   assert.throws(() => session.readSave(envelope), /缺少/);
+});
+
+test('v2 saves migrate the weapon pity limit and retain Radiance only for character wishes', () => {
+  const legacy = fresh();
+  for (const [key, mode] of Object.entries(legacy.modes)) {
+    mode.state.fivePity = key === 'weapon' ? 79 : 89;
+    mode.state.radianceLosses = 3;
+  }
+  legacy.modes.weapon.state.guaranteed5 = true;
+  const saved = session.readSave(session.exportSave(legacy), current, midPhase);
+  assert.equal(saved.modes.character.state.radianceLosses, 3);
+  assert.equal(saved.modes.weapon.state.fivePity, 76);
+  assert.equal(saved.modes.weapon.state.guaranteed5, true);
+  assert.equal(saved.modes.chronicled.state.fivePity, 89);
+  assert.equal(saved.modes.standard.state.fivePity, 89);
+  for (const key of ['weapon', 'chronicled', 'standard']) {
+    assert.equal(saved.modes[key].state.radianceLosses, 0);
+  }
 });
 
 test('a custom Chronicled pool using a preview character resumes with the registered identity', () => {

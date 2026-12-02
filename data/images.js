@@ -771,24 +771,24 @@ var ITEM_IMAGES = {
 };
 var ELEMENT_IMAGES = {
   "冰": [
-    "./assets/elements/cryo.webp?v=7fe6212d632d"
+    "./assets/elements/cryo.webp?v=7c2c00f2019e"
   ],
   "岩": [
-    "./assets/elements/geo.webp?v=c0a3bb65905c"
+    "./assets/elements/geo.webp?v=75f206ef168a"
   ],
   "水": [
-    "./assets/elements/hydro.webp?v=c76479521d76"
+    "./assets/elements/hydro.webp?v=d45eafe1dd0e"
   ],
   "火": [
-    "./assets/elements/pyro.webp?v=1a15d70641d2"
+    "./assets/elements/pyro.webp?v=afabcfe7668a"
   ],
   "草": [
-    "./assets/elements/dendro.webp?v=d8a6be9dd818"
+    "./assets/elements/dendro.webp?v=98a95aa1cc3e"
   ],
   "雷": [
-    "./assets/elements/electro.webp?v=9277ec902946"
+    "./assets/elements/electro.webp?v=1888202b7543"
   ],
   "风": [
-    "./assets/elements/anemo.webp?v=5a33fa5e8bb5"
+    "./assets/elements/anemo.webp?v=95b7699b51ba"
   ]
 };
