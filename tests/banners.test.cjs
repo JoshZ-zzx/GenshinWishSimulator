@@ -22,7 +22,7 @@ function harness(saved, rolls = []) {
   const batches = [];
   const c = vm.createContext({
     WishSession,
-    window: { setTimeout(callback) { callback(); } },
+    window: { setTimeout(callback) { callback(); }, clearTimeout() {} },
     STORAGE_KEY: 'test',
     LEGACY_STORAGE_KEY: 'test-legacy',
     saveLoadFailed: false,
@@ -38,7 +38,11 @@ function harness(saved, rolls = []) {
       assert.ok(rolls.length, 'consumed an unexpected random value');
       return rolls.shift();
     },
-    renderResults(results) { batches.push(plain(results)); },
+    buildResultGrid(results) { return results; },
+    id() {
+      return { replaceChildren(results) { if (Array.isArray(results)) batches.push(plain(results)); } };
+    },
+    wishElement() {},
     renderState() {},
     populateSettings() {},
     showToast() {}
@@ -54,7 +58,7 @@ function harness(saved, rolls = []) {
   for (const name of preset.fiveStars) c.DEFAULT_ELEMENTS[name] = '岩';
   for (const name of preset.fourStars) c.DEFAULT_ELEMENTS[name] = '风';
   vm.runInContext(app.slice(app.indexOf('      function clone('), app.indexOf('      function randomUnit(')), c);
-  vm.runInContext(app.slice(app.indexOf('      function makeWishes('), app.indexOf('      function setWishButtonsDisabled(')), c);
+  vm.runInContext(app.slice(app.indexOf('      async function makeWishes('), app.indexOf('      function setWishButtonsDisabled(')), c);
   vm.runInContext(app.slice(app.indexOf('      function matchesFeaturedFour('), app.indexOf('      function renderState(')), c);
   c.config = plain(c.DEFAULT_CONFIG);
   c.catalogs = plain(c.DEFAULT_CATALOGS);
@@ -144,7 +148,7 @@ test('switching is blocked during a wish and unknown banners are rejected', () =
 });
 
 
-test('a legacy save can draw, carry both guarantees through a switch, and reload after ten sequential wishes', () => {
+test('a legacy save can draw, carry both guarantees through a switch, and reload after ten sequential wishes', async () => {
   const base = harness().c;
   const saved = {
     config: { ...base.config, up5: customFive },
@@ -165,7 +169,7 @@ test('a legacy save can draw, carry both guarantees through a switch, and reload
   assert.equal(c.config.up5, customFive);
   assert.equal(c.wishState.upCyclePulls, 89);
 
-  c.makeWishes(1);
+  await c.makeWishes(1);
   assert.deepEqual(batches[0].map(item => [item.name, item.rarity]), [[base.config.standard5[0], 5]]);
   const stateAfterSingle = plain(c.wishState);
   assert.equal(stateAfterSingle.guaranteed5, true);
@@ -174,7 +178,7 @@ test('a legacy save can draw, carry both guarantees through a switch, and reload
 
   c.selectCurrentBanner(preset.fiveStars[1]);
   assert.deepEqual(plain(c.wishState), stateAfterSingle);
-  c.makeWishes(10);
+  await c.makeWishes(10);
   assert.equal(rolls.length, 0);
   assert.deepEqual(batches[1].map(item => item.rarity), [4, 5, 3, 3, 3, 3, 3, 3, 3, 3]);
   assert.deepEqual(batches[1].slice(0, 2).map(item => [item.name, item.pity]), [

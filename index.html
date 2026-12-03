@@ -7,7 +7,7 @@
   <meta name="description" content="原神祈愿模拟器，支持角色、武器、集录与常驻祈愿，提供自定义卡池、保底、定轨、统计和获得记录。">
   <title>原神祈愿模拟器 · 独立版</title>
 
-  <link rel="stylesheet" href="./css/style.css?v=general-settings">
+  <link rel="stylesheet" href="./css/style.css?v=image-preload">
 </head>
 
 <body>
@@ -455,6 +455,20 @@
               </span>
               <input id="animations-enabled" type="checkbox" role="switch" aria-label="页面动画" aria-describedby="animation-description" checked>
             </label>
+            <section class="settings-section image-preload" aria-labelledby="image-preload-title">
+              <div class="settings-section-head">
+                <b id="image-preload-title">图片预加载</b>
+                <small>提前加载角色、武器、元素和背景图片，减少首次祈愿时的等待。完整下载约需 3.2 MB 流量。</small>
+              </div>
+              <progress id="image-preload-progress" value="0" aria-label="图片预加载进度"></progress>
+              <div class="image-preload-actions">
+                <div>
+                  <p id="image-preload-status" role="status">等待开始</p>
+                  <p id="image-preload-count"></p>
+                </div>
+                <button id="image-preload-button" class="secondary-button" type="button">开始预加载</button>
+              </div>
+            </section>
             <div class="save-reset-zone">
               <div><b>全部卡池数据重置</b><p>清除四池的保底、累计统计、获得记录和返还，保留卡池配置和定轨目标。</p></div>
               <button id="reset-all-records" class="danger-button" type="button">重置所有卡池</button>
@@ -821,7 +835,7 @@
         <div class="save-actions"><button id="backup-export" class="primary-button" type="button">导出完整存档</button><button id="backup-import-open" class="secondary-button" type="button">导入存档</button><input id="backup-import" type="file" accept=".json,application/json" hidden><a href="https://joshzhangzzx.top/GenshinMigration.html" target="_blank" rel="noopener">从 ToolBox 迁移旧存档 ↗</a></div>
       <p id="backup-status">导入导出包含四池，使用已保存的数据。</p>
       </details>
-      <footer class="modal-foot settings-footer"><p>卡池配置统一保存。动画设置和数据重置即时生效。</p>
+      <footer class="modal-foot settings-footer"><p>卡池配置统一保存。通用页的操作即时生效。</p>
         <button
           id="settings-save"
           class="primary-button"
@@ -1050,7 +1064,7 @@
 <script defer src="./data/banners.js?v=step3"></script>
 <script defer src="./js/engine.js?v=wish-probability-5"></script>
 <script defer src="./js/session.js?v=wish-probability-5"></script>
-<script defer src="./js/app.js?v=general-settings"></script>
+<script defer src="./js/app.js?v=image-preload"></script>
 </body>
 </html>
 

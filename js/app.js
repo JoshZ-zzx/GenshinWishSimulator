@@ -3,7 +3,7 @@
       "use strict";
 
 
-      function setItemArt(host, urls, fallback, eager) {
+      function setItemArt(host, urls, fallback, eager, pendingImages) {
         var originalKey = (urls || []).join('|');
         var key = originalKey + ':' + fallback;
         if (host.getAttribute('data-image-key') === key) return;
@@ -23,13 +23,24 @@
         image.decoding = 'async';
         image.fetchPriority = eager ? 'high' : 'low';
         image.referrerPolicy = 'no-referrer';
+        var ready;
+        if (pendingImages) pendingImages.push(new Promise(function (resolve) { ready = resolve; }));
         var next = 0;
-        image.onload = function () {
+        image.onload = async function () {
+          if (pendingImages && typeof image.decode === 'function') {
+            try {
+              await image.decode();
+            } catch (error) {
+              tryNextImage();
+              return;
+            }
+          }
           if (image.parentNode !== host) return;
           host.classList.add('is-loaded');
           host.removeAttribute('title');
+          ready?.();
         };
-        image.onerror = function () {
+        function tryNextImage() {
           if (image.parentNode !== host) return;
           next += 1;
           if (next < urls.length) image.src = urls[next];
@@ -37,8 +48,10 @@
             host.classList.add('is-missing');
             host.title = '图片暂不可用，名称与抽卡结果仍可正常查看';
             image.remove();
+            ready?.();
           }
-        };
+        }
+        image.onerror = tryNextImage;
         host.append(image);
         image.src = urls[0];
       }
@@ -56,15 +69,15 @@
         host.style.setProperty('--card-rgb', theme.rgb);
       }
 
-      function elementSymbol(element, eager = false) {
+      function elementSymbol(element, eager = false, pendingImages) {
         var art = wishElement('span', 'element-art');
-        setItemArt(art, ELEMENT_IMAGES[element], element, eager);
+        setItemArt(art, ELEMENT_IMAGES[element], element, eager, pendingImages);
         setElementColors(art, element);
         return art;
       }
 
-      function renderElementImage(host, element, text, eager = false) {
-        host.replaceChildren(elementSymbol(element, eager), wishElement('span', '', text));
+      function renderElementImage(host, element, text, eager = false, pendingImages) {
+        host.replaceChildren(elementSymbol(element, eager, pendingImages), wishElement('span', '', text));
       }
 
       function characterName(name, text = name) {
@@ -80,12 +93,12 @@
         return item.weaponType || WishCatalog.getItem(item.name)?.weaponType || weaponTypes[item.name] || '武器类型未设置';
       }
 
-      function renderItemKind(host, item) {
+      function renderItemKind(host, item, pendingImages) {
         host.classList.add('item-kind');
         if (item.type === 'character') {
           var element = characterElement(item.name);
           setElementColors(host, element);
-          renderElementImage(host, element, element + '元素');
+          renderElementImage(host, element, element + '元素', Boolean(pendingImages), pendingImages);
         } else host.textContent = itemTypeLabel(item);
       }
 
@@ -125,6 +138,95 @@
       function updateSelectionPreviews() {
         ['up-five-select','up-four-1','up-four-2','up-four-3'].forEach(function (selectId) {
           renderSelectionPreview(id(selectId));
+        });
+      }
+
+      function preloadImage(url, signal) {
+        return new Promise(function (resolve) {
+          var image = new Image();
+          image.fetchPriority = 'low';
+          image.referrerPolicy = 'no-referrer';
+          var timer = window.setTimeout(stop, 15000);
+
+          function finish(loaded) {
+            window.clearTimeout(timer);
+            signal.removeEventListener('abort', stop);
+            image.onload = image.onerror = null;
+            resolve(loaded);
+          }
+
+          function stop() {
+            finish(false);
+            image.removeAttribute('src');
+          }
+
+          image.onload = function () { finish(true); };
+          image.onerror = function () { finish(false); };
+          signal.addEventListener('abort', stop);
+          image.src = url;
+        });
+      }
+
+      function setupImagePreload() {
+        var urls = Array.from(new Set([
+          './assets/backgrounds/wish-sky.webp',
+          ...Object.values(ITEM_IMAGES).flat(),
+          ...Object.values(ELEMENT_IMAGES).flat()
+        ]));
+        var progress = id('image-preload-progress');
+        var status = id('image-preload-status');
+        var count = id('image-preload-count');
+        var button = id('image-preload-button');
+        var loaded = new Set();
+        var failed = 0;
+        var job = null;
+        progress.max = urls.length;
+
+        function updateCount() {
+          progress.value = loaded.size + failed;
+          count.textContent = '已加载 ' + loaded.size + ' / ' + urls.length + ' 张，失败 ' + failed + ' 张';
+        }
+
+        updateCount();
+        button.addEventListener('click', async function () {
+          if (job) {
+            job.abort();
+            button.disabled = true;
+            return;
+          }
+          if (loaded.size === urls.length) loaded.clear();
+          var queue = urls.filter(function (url) { return !loaded.has(url); });
+          var next = 0;
+          job = new AbortController();
+          var signal = job.signal;
+          failed = 0;
+          status.textContent = '正在预加载…';
+          button.textContent = '暂停预加载';
+          updateCount();
+
+          async function loadImages() {
+            while (!signal.aborted && next < queue.length) {
+              var url = queue[next++];
+              var success = await preloadImage(url, signal);
+              if (signal.aborted) return;
+              if (success) loaded.add(url);
+              else failed += 1;
+              updateCount();
+            }
+          }
+          await Promise.all(Array.from({ length: Math.min(5, queue.length) }, loadImages));
+          job = null;
+          button.disabled = false;
+          if (signal.aborted) {
+            status.textContent = '预加载已暂停';
+            button.textContent = '继续预加载';
+          } else if (failed) {
+            status.textContent = '部分图片加载失败';
+            button.textContent = '重试失败图片';
+          } else {
+            status.textContent = '图片预加载完成';
+            button.textContent = '重新预加载';
+          }
         });
       }
 
@@ -565,7 +667,7 @@
         return Math.random();
       }
 
-      function makeWishes(count) {
+      async function makeWishes(count) {
         if (pulling || !canWish()) return;
 
         pulling = true;
@@ -582,10 +684,29 @@
         }
         save = batch.save;
         wishState = save.modes.character.state;
-        lastBatches[activeMode] = batch.results;
-        renderResults(batch.results);
+        var mode = activeMode;
+        lastBatches[mode] = batch.results;
+        var pendingImages = [];
+        var grid = buildResultGrid(batch.results, pendingImages);
         renderState();
         saveData();
+
+        var stage = id('result-stage');
+        var loadingTimer = window.setTimeout(function () {
+          if (lastBatches[mode] === batch.results) {
+            stage.replaceChildren(wishElement('p', 'result-loading', '正在准备祈愿图片…'));
+          }
+        }, 150);
+        var imageDeadline;
+        await Promise.race([
+          Promise.all(pendingImages),
+          new Promise(function (resolve) { imageDeadline = window.setTimeout(resolve, 1200); })
+        ]);
+        window.clearTimeout(loadingTimer);
+        window.clearTimeout(imageDeadline);
+        // An import can replace the save while the images are loading.
+        if (lastBatches[mode] !== batch.results) return;
+        stage.replaceChildren(grid);
 
         function finishWish() {
           pulling = false;
@@ -857,12 +978,7 @@
         stage.append(empty);
       }
 
-      function renderResults(results) {
-        var stage =
-          id("result-stage");
-
-        stage.replaceChildren();
-
+      function buildResultGrid(results, pendingImages) {
         var displayResults =
           results.length === 10
             ? results
@@ -938,7 +1054,7 @@
               "true"
             );
 
-            setItemArt(icon, itemImages(result.name, result.itemId), result.type === "角色" ? '✦' : '⌁', false);
+            setItemArt(icon, itemImages(result.name, result.itemId), result.type === "角色" ? '✦' : '⌁', true, pendingImages);
 
             var name =
               document.createElement(
@@ -957,7 +1073,7 @@
             type.className =
               "result-type";
 
-            renderItemKind(type, item);
+            renderItemKind(type, item, pendingImages);
 
             var mechanism =
               document.createElement("div");
@@ -1012,7 +1128,7 @@
           }
         );
 
-        stage.append(grid);
+        return grid;
       }
 
       function populateSelect(
@@ -2217,7 +2333,7 @@
           if (selected) tabs.style.setProperty('--selected-mode-column', index + 1);
         });
         renderState();
-        if (lastBatches[key]) renderResults(lastBatches[key]);
+        if (lastBatches[key]) id('result-stage').replaceChildren(buildResultGrid(lastBatches[key]));
         else renderEmpty();
         if (animate) {
           // Measure the new layout before applying any transforms, including the menu's own motion.
@@ -2818,6 +2934,7 @@
       setupSelectionPreviews();
       setupPoolSettings();
       setupWorkspaceNavigation();
+      setupImagePreload();
       selectOptions(id('catalog-item-weapon-type'), [['', '请选择武器类型']].concat(
         WishCatalog.weaponTypes.map(function (type) { return [type, type]; })
       ), '');
