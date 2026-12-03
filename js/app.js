@@ -2246,10 +2246,10 @@
         }
       }
 
-      function useCurrentChronicled() {
-        var banner = activeChronicled();
+      function useCurrentPathBanner(key) {
+        var banner = key === 'weapon' ? WishBanners.current.weapon : activeChronicled();
         if (!banner || pulling) return;
-        save = WishSession.setBanner(currentSave(), 'chronicled', banner.id, banner);
+        save = WishSession.setBanner(currentSave(), key, banner.id, banner);
         saveData();
         renderState();
         id('path-preset').querySelector('button')?.focus();
@@ -2331,10 +2331,15 @@
         options.classList.toggle('chronicled-options', isChronicled);
         options.classList.toggle('chronicled-weapons-only', Boolean(isChronicled && banner && !banner.drops.fiveCharacters.length));
 
-        var published = isChronicled ? activeChronicled() : null;
+        var published = isChronicled ? activeChronicled() : WishBanners.current.weapon;
         if (published) {
-          var shortcut = wishButton('current-banner-button', '当期集录 · ' + published.name, useCurrentChronicled);
+          var key = activeMode;
+          var label = isChronicled ? '当期集录 · ' + published.name : '当期武器 · ' + published.featured.fiveWeapons.map(function (itemId) {
+            return WishCatalog.findItem(itemId).name;
+          }).join(' / ');
+          var shortcut = wishButton('current-banner-button', label, function () { useCurrentPathBanner(key); });
           shortcut.setAttribute('aria-pressed', String(banner?.id === published.id));
+          shortcut.disabled = pulling;
           presetHost.append(shortcut);
         }
         presetHost.hidden = !published;
