@@ -77,6 +77,14 @@ var WishSession = (function (engine, banners, catalog) {
     return withMode(save, key, { ...mode, state: createMode(key, null, null).state, obtained: {}, rewards: { ...rewards } });
   }
 
+  function resetBannerConfigs(save, preset = banners.current, time = Date.now()) {
+    const defaults = createSave(preset, time).modes;
+    return modes.reduce((next, key) => {
+      const { bannerId, config } = defaults[key];
+      return setBanner(next, key, bannerId, config);
+    }, save);
+  }
+
   function ownedCount(save, itemId) {
     return modes.reduce((total, key) => total + (save.modes[key].obtained[itemId]?.count ?? 0), 0);
   }
@@ -277,7 +285,7 @@ var WishSession = (function (engine, banners, catalog) {
     return { format, version: 2, exportedAt: now.toISOString(), data: save };
   }
 
-  return { createSave, readSave, exportSave, setTarget, setBanner, setStartingState, draw, ownedCount, getStatistics, resetMode };
+  return { createSave, readSave, exportSave, setTarget, setBanner, setStartingState, draw, ownedCount, getStatistics, resetMode, resetBannerConfigs };
 }(
   typeof module !== 'undefined' && module.exports ? require('./engine.js') : WishEngine,
   typeof module !== 'undefined' && module.exports ? require('../data/banners.js') : WishBanners,

@@ -13,7 +13,12 @@ from pathlib import Path
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
-from PIL import Image
+try:
+    Image = __import__('PIL.Image', fromlist=['Image'])
+except ModuleNotFoundError as error:
+    if error.name == 'PIL':
+        raise RuntimeError('Pillow is required; install it with: python -m pip install Pillow') from error
+    raise
 
 ROOT = Path(__file__).resolve().parents[1]
 KINDS = {'characters', 'weapons', 'elements'}

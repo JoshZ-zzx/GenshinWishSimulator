@@ -27,6 +27,78 @@ function draw(save, key, rolls, count = 1) {
 const [weaponTarget, otherWeapon] = current.weapon.featured.fiveWeapons;
 const [chronicledTarget, chronicledOther] = current.chronicled.drops.fiveCharacters;
 
+test('resetting one pool clears its records and pity while retaining its configuration and path', () => {
+  const blank = fresh();
+  let save = session.setTarget(blank, 'chronicled', chronicledTarget);
+  save = session.setBanner(save, 'weapon', 'custom-weapon', { ...current.weapon, custom: true });
+  save = session.setTarget(save, 'weapon', weaponTarget);
+  for (const key of Object.keys(save.modes)) {
+    const mode = save.modes[key];
+    save = withState(save, key, {
+      fivePity: 50, fourPity: 7, guaranteed5: true, guaranteed4: true,
+      total: 90, totalFive: 2, upCyclePulls: 15,
+      ...('fatePoints' in mode.state ? { fatePoints: 1 } : {})
+    });
+    save.modes[key].obtained[weaponTarget] = { count: 2 };
+    save.modes[key].rewards.stardust = 15;
+    save.modes[key].rewards.starglitter = 10;
+    save.modes[key].rewards.masterlessStellaFortuna = 1;
+  }
+  const original = structuredClone(save);
+
+  for (const key of Object.keys(original.modes)) {
+    const next = session.resetMode(save, key);
+    const before = original.modes[key];
+    assert.deepEqual(next.modes, {
+      ...original.modes,
+      [key]: {
+        ...before,
+        state: blank.modes[key].state,
+        obtained: {},
+        rewards: { stardust: 0, starglitter: 0, masterlessStellaFortuna: 0 }
+      }
+    }, key);
+    assert.deepEqual(save, original);
+  }
+});
+
+test('resetting banner configurations restores all four defaults and retains wish records', () => {
+  const defaults = fresh();
+  let save = session.setBanner(fresh(), 'character', current.character[1].id, createCharacterConfig(current.character[1]));
+  for (const key of ['weapon', 'chronicled', 'standard']) {
+    save = session.setBanner(save, key, 'custom-' + key, { ...current[key], custom: true });
+  }
+  save = session.setTarget(save, 'weapon', weaponTarget);
+  save = session.setTarget(save, 'chronicled', chronicledTarget);
+  for (const key of Object.keys(save.modes)) {
+    save = withState(save, key, { fivePity: 50, total: 90, upCyclePulls: 15 });
+    save.modes[key].obtained[weaponTarget] = { count: 1 };
+    save.modes[key].rewards.starglitter = 10;
+  }
+  save = withState(save, 'weapon', { fatePoints: 1 });
+  save = withState(save, 'chronicled', { fatePoints: 1 });
+
+  const reset = session.resetBannerConfigs(save, current, midPhase);
+  for (const [key, mode] of Object.entries(reset.modes)) {
+    const previous = save.modes[key];
+    assert.equal(mode.bannerId, defaults.modes[key].bannerId, key);
+    assert.deepEqual(mode.config, defaults.modes[key].config, key);
+    assert.equal(mode.targetId, null, key);
+    assert.deepEqual(mode.state, key === 'weapon' || key === 'chronicled'
+      ? { ...previous.state, fatePoints: 0, upCyclePulls: 0 }
+      : previous.state, key);
+    assert.deepEqual(mode.obtained, previous.obtained, key);
+    assert.deepEqual(mode.rewards, previous.rewards, key);
+  }
+
+  const tracked = session.setTarget(reset, 'chronicled', chronicledTarget);
+  assert.deepEqual(session.resetBannerConfigs(tracked, current, midPhase), tracked);
+  const expired = session.resetBannerConfigs(tracked, current, Date.parse(current.endsAt));
+  assert.equal(expired.modes.chronicled.config, null);
+  assert.equal(expired.modes.chronicled.targetId, null);
+  assert.equal(expired.modes.chronicled.state.fivePity, 50);
+});
+
 test('custom starting state changes only the chosen pool and requires a target for Fate Points', () => {
   const original = fresh();
   const untracked = session.setStartingState(original, 'weapon', { fivePity: 79, fourPity: 9, guaranteed4: true, fatePoints: 1 });

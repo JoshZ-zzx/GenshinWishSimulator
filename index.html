@@ -470,6 +470,10 @@
               </div>
             </section>
             <div class="save-reset-zone">
+              <div><b>恢复当期卡池配置</b><p>将角色、武器、集录和常驻卡池恢复为当期默认配置，保留保底、累计统计、获得记录和返还。</p></div>
+              <button id="reset-all-configs" class="secondary-button" type="button">恢复四池默认配置</button>
+            </div>
+            <div class="save-reset-zone">
               <div><b>全部卡池数据重置</b><p>清除四池的保底、累计统计、获得记录和返还，保留卡池配置和定轨目标。</p></div>
               <button id="reset-all-records" class="danger-button" type="button">重置所有卡池</button>
             </div>
@@ -833,7 +837,9 @@
       <details class="settings-backup">
         <summary>存档与迁移</summary>
         <div class="save-actions"><button id="backup-export" class="primary-button" type="button">导出完整存档</button><button id="backup-import-open" class="secondary-button" type="button">导入存档</button><input id="backup-import" type="file" accept=".json,application/json" hidden><a href="https://joshzhangzzx.top/GenshinMigration.html" target="_blank" rel="noopener">从 ToolBox 迁移旧存档 ↗</a></div>
-      <p id="backup-status">导入导出包含四池，使用已保存的数据。</p>
+        <p id="backup-status">导入导出包含四池，使用已保存的数据。</p>
+        <p>换设备、浏览器或访问域名前，请先导出完整存档。导入会覆盖当前存档。</p>
+        <p>迁移 ToolBox 旧档时，请用原浏览器在原访问域名打开迁移页。普通版和图片版的存档分别导出，再选择要导入的 JSON 文件。</p>
       </details>
       <footer class="modal-foot settings-footer"><p>卡池配置统一保存。通用页的操作即时生效。</p>
         <button
@@ -1063,8 +1069,8 @@
 <script defer src="./data/catalog.js?v=preview-candidates"></script>
 <script defer src="./data/banners.js?v=step3"></script>
 <script defer src="./js/engine.js?v=wish-probability-5"></script>
-<script defer src="./js/session.js?v=wish-probability-5"></script>
-<script defer src="./js/app.js?v=image-preload"></script>
+<script defer src="./js/session.js?v=reset-banner-configs"></script>
+<script defer src="./js/app.js?v=reset-banner-configs"></script>
 </body>
 </html>
 

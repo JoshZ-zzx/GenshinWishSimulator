@@ -2022,6 +2022,38 @@
         }, 200);
       }
 
+      function resetAllConfigs() {
+        if (pulling) return;
+        if (!window.confirm('将四个卡池恢复为当期默认配置？换期或失效的定轨将清除，设置中未保存的修改也会丢弃。')) return;
+
+        save = WishSession.resetBannerConfigs(currentSave());
+        config = save.modes.character.config;
+        var required = {
+          limitedFive: [config.up5],
+          standardFive: config.standard5,
+          fourCharacters: config.fourPool,
+          fourWeapons: config.fourWeapons,
+          threeWeapons: config.threeWeapons
+        };
+        // The character settings and save loader require configured drops to exist in the library.
+        var categoryByItem = new Map();
+        Object.entries(required).forEach(function ([category, names]) {
+          names.forEach(function (name) { categoryByItem.set(name, category); });
+        });
+        Object.keys(catalogs).forEach(function (category) {
+          var names = catalogs[category].filter(function (name) {
+            return !categoryByItem.has(name) || categoryByItem.get(name) === category;
+          });
+          catalogs[category] = unique(names.concat(required[category] || []));
+        });
+
+        var stored = saveData(false);
+        syncSettings();
+        updateSelectionPreviews();
+        renderState();
+        showToast('四个卡池已恢复当期默认配置' + (stored ? '' : '，仅在当前页面生效'), stored ? 'success' : 'info');
+      }
+
       function resetRecords(keys, label) {
         if (pulling) return;
         if (!window.confirm('确认清空' + label + '的保底、累计统计、获得记录和返还？卡池配置和定轨目标会保留。')) {
@@ -2178,6 +2210,7 @@
           );
 
         id('reset-record').addEventListener('click', function () { resetRecords(['character'], modeLabels.character); });
+        id('reset-all-configs').addEventListener('click', resetAllConfigs);
         id('reset-all-records').addEventListener('click', function () { resetRecords(Object.keys(modeLabels), '所有卡池'); });
 
         document.addEventListener(
