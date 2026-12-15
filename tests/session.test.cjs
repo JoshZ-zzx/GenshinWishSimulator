@@ -3,9 +3,10 @@ const assert = require('node:assert/strict');
 const { current, createCharacterConfig } = require('../data/banners.js');
 const { getItem } = require('../data/catalog.js');
 const session = require('../js/session.js');
+const withChronicled = require('./fixtures/chronicled.cjs');
 
-const midPhase = Date.parse('2026-12-01T12:00:00+08:00');
-const fresh = () => session.createSave(current, midPhase);
+const midPhase = Date.parse('2026-12-20T12:00:00+08:00');
+const fresh = () => session.createSave(withChronicled, midPhase);
 
 function withState(save, key, patch) {
   return {
@@ -25,7 +26,7 @@ function draw(save, key, rolls, count = 1) {
 }
 
 const [weaponTarget, otherWeapon] = current.weapon.featured.fiveWeapons;
-const [chronicledTarget, chronicledOther] = current.chronicled.drops.fiveCharacters;
+const [chronicledTarget, chronicledOther] = withChronicled.chronicled.drops.fiveCharacters;
 
 test('resetting one pool clears its records and pity while retaining its configuration and path', () => {
   const blank = fresh();
@@ -66,7 +67,7 @@ test('resetting banner configurations restores all four defaults and retains wis
   const defaults = fresh();
   let save = session.setBanner(fresh(), 'character', current.character[1].id, createCharacterConfig(current.character[1]));
   for (const key of ['weapon', 'chronicled', 'standard']) {
-    save = session.setBanner(save, key, 'custom-' + key, { ...current[key], custom: true });
+    save = session.setBanner(save, key, 'custom-' + key, { ...withChronicled[key], custom: true });
   }
   save = session.setTarget(save, 'weapon', weaponTarget);
   save = session.setTarget(save, 'chronicled', chronicledTarget);
@@ -78,7 +79,7 @@ test('resetting banner configurations restores all four defaults and retains wis
   save = withState(save, 'weapon', { fatePoints: 1 });
   save = withState(save, 'chronicled', { fatePoints: 1 });
 
-  const reset = session.resetBannerConfigs(save, current, midPhase);
+  const reset = session.resetBannerConfigs(save, withChronicled, midPhase);
   for (const [key, mode] of Object.entries(reset.modes)) {
     const previous = save.modes[key];
     assert.equal(mode.bannerId, defaults.modes[key].bannerId, key);
@@ -92,8 +93,8 @@ test('resetting banner configurations restores all four defaults and retains wis
   }
 
   const tracked = session.setTarget(reset, 'chronicled', chronicledTarget);
-  assert.deepEqual(session.resetBannerConfigs(tracked, current, midPhase), tracked);
-  const expired = session.resetBannerConfigs(tracked, current, Date.parse(current.endsAt));
+  assert.deepEqual(session.resetBannerConfigs(tracked, withChronicled, midPhase), tracked);
+  const expired = session.resetBannerConfigs(tracked, current, midPhase);
   assert.equal(expired.modes.chronicled.config, null);
   assert.equal(expired.modes.chronicled.targetId, null);
   assert.equal(expired.modes.chronicled.state.fivePity, 50);
@@ -199,15 +200,15 @@ test('Chronicled Wish requires valid path selection, limits five stars to that c
   assert.equal(guarantee.results[0].itemId, chronicledTarget);
   assert.equal(guarantee.save.modes.chronicled.state.fatePoints, 0);
 
-  const target = current.chronicled.drops.fiveWeapons[0];
+  const target = withChronicled.chronicled.drops.fiveWeapons[0];
   save = session.setTarget(withState(loss.save, 'chronicled', { fivePity: 45, fourPity: 4 }), 'chronicled', target);
   assert.deepEqual([save.modes.chronicled.state.fivePity, save.modes.chronicled.state.fourPity, save.modes.chronicled.state.fatePoints], [45, 4, 0]);
   const weapon = draw(save, 'chronicled', [.001, .9, .1]);
-  assert.equal(weapon.results[0].itemId, current.chronicled.drops.fiveWeapons[1]);
-  const rollover = session.setBanner(weapon.save, 'chronicled', 'test-next-chronicled', current.chronicled);
+  assert.equal(weapon.results[0].itemId, withChronicled.chronicled.drops.fiveWeapons[1]);
+  const rollover = session.setBanner(weapon.save, 'chronicled', 'test-next-chronicled', withChronicled.chronicled);
   assert.equal(rollover.modes.chronicled.targetId, null);
   assert.deepEqual(rollover.modes.chronicled.state, { ...weapon.save.modes.chronicled.state, fatePoints: 0, upCyclePulls: 0 });
-  assert.equal(session.createSave(current, Date.parse(current.endsAt)).modes.chronicled.config, null);
+  assert.equal(session.createSave(withChronicled, Date.parse(current.endsAt)).modes.chronicled.config, null);
 });
 
 test('standard wishes track their own pity without UP and award an eighth five-star character across pools', () => {
@@ -260,7 +261,7 @@ test('v1 migration preserves names, catalogs and summary; v2 restores all four m
   const original = { config: { ...createCharacterConfig(current.character[0]), up5: '自定义五星' },
     state: { fivePity: 75, guaranteed5: true, total: 138 }, catalogs: { limitedFive: ['自定义五星'] },
     weaponTypes: { 自定义武器: '双手剑' } };
-  let save = session.readSave({ format: 'teyvat-wish-save', version: 1, data: original }, current, midPhase);
+  let save = session.readSave({ format: 'teyvat-wish-save', version: 1, data: original }, withChronicled, midPhase);
   assert.deepEqual(save.modes.character.config, original.config);
   assert.deepEqual(save.catalogs, original.catalogs);
   assert.equal(save.modes.character.state.upCyclePulls, 75);

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-02",
+  "generatedAt": "2026-12-15",
   "note": "Non-official fan simulator. Game images and character designs belong to their respective rights holders. Source URLs record provenance, not a grant of license. Images resized and encoded to WebP for this site.",
   "assets": [
     {
@@ -3716,6 +3716,27 @@
       "encoding": "WebP"
     },
     {
+      "name": "春潮",
+      "type": "weapons",
+      "filename": "UI_EquipIcon_Claymore_TorrentsOfSpring",
+      "urls": [
+        "https://patchwiki.biligame.com/images/ys/thumb/3/3d/cuzfc37z4c82kjaips7vbzf48xtfzr1.png/220px-%E6%97%A0%E8%83%8C%E6%99%AF-%E6%AD%A6%E5%99%A8-%E6%98%A5%E6%BD%AE.png"
+      ],
+      "path": "assets/weapons/UI_EquipIcon_Claymore_TorrentsOfSpring.webp",
+      "source": "https://patchwiki.biligame.com/images/ys/thumb/3/3d/cuzfc37z4c82kjaips7vbzf48xtfzr1.png/220px-%E6%97%A0%E8%83%8C%E6%99%AF-%E6%AD%A6%E5%99%A8-%E6%98%A5%E6%BD%AE.png",
+      "originalSize": [
+        220,
+        220
+      ],
+      "size": [
+        192,
+        192
+      ],
+      "bytes": 14684,
+      "sha256": "18a11dfe90b0d19d36e2745a857cb97731a495df40cf74cc83b360078915a08a",
+      "encoding": "WebP"
+    },
+    {
       "name": "昭心",
       "urls": [
         "https://enka.network/ui/UI_EquipIcon_Catalyst_Truelens.png",
@@ -5204,6 +5225,27 @@
       ],
       "bytes": 8384,
       "sha256": "621092de4aceefe5066388866219bc67f385b5dcc9244e480a5f47fa005d47bd",
+      "encoding": "WebP"
+    },
+    {
+      "name": "银昼",
+      "type": "weapons",
+      "filename": "UI_EquipIcon_Bow_Silverdawn",
+      "urls": [
+        "https://patchwiki.biligame.com/images/ys/thumb/9/9a/qrw39u4ltsnzeaa6qpsdmehafm21zhi.png/220px-%E6%97%A0%E8%83%8C%E6%99%AF-%E6%AD%A6%E5%99%A8-%E9%93%B6%E6%98%BC.png"
+      ],
+      "path": "assets/weapons/UI_EquipIcon_Bow_Silverdawn.webp",
+      "source": "https://patchwiki.biligame.com/images/ys/thumb/9/9a/qrw39u4ltsnzeaa6qpsdmehafm21zhi.png/220px-%E6%97%A0%E8%83%8C%E6%99%AF-%E6%AD%A6%E5%99%A8-%E9%93%B6%E6%98%BC.png",
+      "originalSize": [
+        220,
+        220
+      ],
+      "size": [
+        192,
+        192
+      ],
+      "bytes": 21828,
+      "sha256": "74f2a6b7052cbe6bfa0eed6dfb04898bb56a7374f0be87757e92d93dfa0801e2",
       "encoding": "WebP"
     },
     {
