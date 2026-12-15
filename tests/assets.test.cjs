@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { createHash } = require('node:crypto');
-const { itemsById, defaultCatalogs } = require('../data/catalog.js');
+const { itemsById } = require('../data/catalog.js');
 const { current } = require('../data/banners.js');
 
 const root = path.join(__dirname, '..');
@@ -30,14 +30,9 @@ test('the static asset registry points to real relative WebP files with matching
   assert.ok(index.includes(`src="./data/images.js?v=${version}"`));
 });
 
-test('all preset drops load an asset, with both preview portraits kept outside the drop pools', () => {
+test('all preset drops have a registered image', () => {
   const pools = [...current.character, current.weapon, current.standard];
   if (current.chronicled) pools.push(current.chronicled);
   const items = new Set(pools.flatMap(pool => Object.values(pool.drops).flat()).map(id => itemsById[id].name));
   for (const name of items) assert.ok(context.ITEM_IMAGES[name]?.length, name);
-  for (const name of ['安娜丝塔夏', '达妮卡']) {
-    assert.ok(context.ITEM_IMAGES[name]?.length, name);
-    assert.ok(defaultCatalogs.limitedFive.includes(name), name);
-    if (current.id === '7.2-2') assert.equal(items.has(name), false, name);
-  }
 });

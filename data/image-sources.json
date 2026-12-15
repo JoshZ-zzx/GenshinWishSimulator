@@ -2161,5 +2161,21 @@
     "type": "characters",
     "filename": "UI_Preview_Danica",
     "sourcePage": "https://github.com/FylzX/genshinpull/blob/22fbdf33597bfb87f2f9225cef8bb99466af0fac/public/AvatarIcon/UI_AvatarIcon_Danica.webp"
+  },
+  {
+    "name": "银昼",
+    "type": "weapons",
+    "filename": "UI_EquipIcon_Bow_Silverdawn",
+    "urls": [
+      "https://patchwiki.biligame.com/images/ys/thumb/9/9a/qrw39u4ltsnzeaa6qpsdmehafm21zhi.png/220px-%E6%97%A0%E8%83%8C%E6%99%AF-%E6%AD%A6%E5%99%A8-%E9%93%B6%E6%98%BC.png"
+    ]
+  },
+  {
+    "name": "春潮",
+    "type": "weapons",
+    "filename": "UI_EquipIcon_Claymore_TorrentsOfSpring",
+    "urls": [
+      "https://patchwiki.biligame.com/images/ys/thumb/3/3d/cuzfc37z4c82kjaips7vbzf48xtfzr1.png/220px-%E6%97%A0%E8%83%8C%E6%99%AF-%E6%AD%A6%E5%99%A8-%E6%98%A5%E6%BD%AE.png"
+    ]
   }
 ]

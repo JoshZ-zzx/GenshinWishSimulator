@@ -9,12 +9,14 @@ var WishBanners = (function (catalog) {
     threeWeapons: { type: "weapon", rarity: 3 }
   };
 
-  // 7.2 下半，国服（北京时间）。结束时刻不含在开放区间内。
-  // https://genshin.hoyoverse.com/zh-tw/news/detail/167370
-  // https://ys.mihoyo.com/main/m/news/detail/167388
-  // 瓦列里从 7.3 起进入常驻；御三家只补入本期的常驻池。
+  // 7.3 上半，国服（北京时间）。开池为维护结束后，预估 11:00。
+  // 公告截止为 17:59，配置使用 18:00 作为不含在开放区间内的上界。
+  // https://www.miyoushe.com/ys/article/80247770
+  // https://www.miyoushe.com/ys/article/80247769
+  // https://www.miyoushe.com/ys/article/80247768
+  // 瓦列里自 7.3 起进入常规四星掉落范围，御三家只在常驻池。
   var eventFourCharacters = [
-    "阿罗夏", "布伦妮", "叶洛亚", "雅珂达", "爱诺", "伊法", "塔利雅", "伊安珊",
+    "瓦列里", "阿罗夏", "布伦妮", "叶洛亚", "雅珂达", "爱诺", "伊法", "塔利雅", "伊安珊",
     "蓝砚", "欧洛伦", "卡齐娜", "赛索斯", "夏沃蕾", "嘉明", "夏洛蒂", "菲米尼",
     "琳妮特", "绮良良", "卡维", "米卡", "瑶瑶", "珐露珊", "莱依拉", "坎蒂丝",
     "多莉", "柯莱", "鹿野院平藏", "久岐忍", "云堇", "五郎", "九条裟罗", "早柚",
@@ -25,21 +27,21 @@ var WishBanners = (function (catalog) {
   var standardFiveWeapons = catalog.standardFiveWeapons;
   var standardFourWeapons = catalog.standardFourWeapons;
   var threeWeapons = catalog.defaultCatalogs.threeWeapons;
-  var featuredFourCharacters = ["叶洛亚", "爱诺", "凝光"];
-  var featuredFiveWeapons = ["朏魄含光", "霜结的誓金枝"];
-  var featuredFourWeapons = ["便携动力锯", "测距规", "祭礼剑", "西风长枪", "昭心"];
+  var featuredFourCharacters = ["阿罗夏", "莱依拉", "砂糖"];
+  var featuredFiveWeapons = ["银昼", "春潮"];
+  var featuredFourWeapons = ["柔风游弦", "匣里龙吟", "雨裁", "西风长枪", "祭礼残章"];
 
   var current = {
-    id: "7.2-2",
-    label: "7.2 下半",
-    startsAt: "2026-11-24T18:00:00+08:00",
-    endsAt: "2026-12-15T15:00:00+08:00",
+    id: "7.3-1",
+    label: "7.3 上半",
+    startsAt: "2026-12-16T11:00:00+08:00",
+    endsAt: "2027-01-05T18:00:00+08:00",
     character: [
-      characterBanner("7.2-2-character-1", "华黍由仪", "兹白", featuredFourCharacters),
-      characterBanner("7.2-2-character-2", "呀吼吼博物志", "莉奈娅", featuredFourCharacters)
+      characterBanner("7.3-1-character-1", "极夜初晓时", "安娜丝塔夏", featuredFourCharacters),
+      characterBanner("7.3-1-character-2", "奉星执仪", "达妮卡", featuredFourCharacters)
     ],
     weapon: {
-      id: "7.2-2-weapon",
+      id: "7.3-1-weapon",
       name: "神铸赋形",
       featured: {
         fiveWeapons: itemIds(featuredFiveWeapons, "fiveWeapons"),
@@ -52,29 +54,7 @@ var WishBanners = (function (catalog) {
         threeWeapons: threeWeapons
       })
     },
-    chronicled: {
-      id: "7.2-2-chronicled",
-      name: "炎天铸名",
-      drops: makeDrops({
-        fiveCharacters: ["瓦雷莎", "恰斯卡", "希诺宁", "玛拉妮", "基尼奇"],
-        fiveWeapons: ["溢彩心念", "星鹫赤羽", "岩峰巡歌", "冲浪时光", "山王长牙"],
-        fourCharacters: ["伊法", "伊安珊", "欧洛伦", "卡齐娜"],
-        fourWeapons: standardFourWeapons.concat(["弥坚骨", "硕果钩", "镇山之钉", "乘浪的回旋", "缀花之翎"]),
-        threeWeapons: threeWeapons
-      }),
-      displayPairs: [
-        ["玛拉妮", "冲浪时光"],
-        ["基尼奇", "山王长牙"],
-        ["希诺宁", "岩峰巡歌"],
-        ["恰斯卡", "星鹫赤羽"],
-        ["瓦雷莎", "溢彩心念"]
-      ].map(function (pair) {
-        return {
-          character: pair[0] ? itemId(pair[0], "fiveCharacters") : null,
-          weapon: pair[1] ? itemId(pair[1], "fiveWeapons") : null
-        };
-      })
-    },
+    chronicled: null,
     standard: {
       id: "standard",
       name: "奔行世间",

@@ -501,6 +501,9 @@ var ITEM_IMAGES = {
   "星鹫赤羽": [
     "./assets/weapons/UI_EquipIcon_Bow_Qoyllorsnova.webp?v=a01dc5b56aeb"
   ],
+  "春潮": [
+    "./assets/weapons/UI_EquipIcon_Claymore_TorrentsOfSpring.webp?v=18a11dfe90b0"
+  ],
   "昭心": [
     "./assets/weapons/UI_EquipIcon_Catalyst_Truelens.webp?v=4924d8b28a6d"
   ],
@@ -713,6 +716,9 @@ var ITEM_IMAGES = {
   ],
   "铁影阔剑": [
     "./assets/weapons/UI_EquipIcon_Claymore_Glaive.webp?v=621092de4ace"
+  ],
+  "银昼": [
+    "./assets/weapons/UI_EquipIcon_Bow_Silverdawn.webp?v=74f2a6b7052c"
   ],
   "镇山之钉": [
     "./assets/weapons/UI_EquipIcon_Pole_Umpakati.webp?v=fa536ecf62c7"

@@ -65,7 +65,7 @@ function harness(saved, rolls = []) {
   c.elementMap = plain(c.DEFAULT_ELEMENTS);
   c.weaponTypes = Object.create(null);
   c.wishState = plain(c.DEFAULT_STATE);
-  c.save = WishSession.createSave(c.WishBanners.current, Date.parse('2026-12-01'));
+  c.save = WishSession.createSave(c.WishBanners.current, Date.parse('2026-12-20'));
   c.loadData();
   return { c, storage, batches };
 }
@@ -74,8 +74,8 @@ test('the checked-in banners, new-save defaults and featured catalogs agree', ()
   const c = vm.createContext({});
   vm.runInContext(catalog, c);
   vm.runInContext(banners, c);
-  const fiveStars = ['兹白', '莉奈娅'];
-  const fourStars = ['叶洛亚', '爱诺', '凝光'];
+  const fiveStars = ['安娜丝塔夏', '达妮卡'];
+  const fourStars = ['阿罗夏', '莱依拉', '砂糖'];
   const activeBanners = Array.from(c.WishBanners.current.character, c.WishBanners.createCharacterConfig);
   assert.deepEqual(activeBanners.map(banner => banner.up5), fiveStars);
   for (const banner of activeBanners) assert.deepEqual(plain(banner.up4), fourStars);
