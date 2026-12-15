@@ -95,9 +95,45 @@ test('resetting banner configurations restores all four defaults and retains wis
   const tracked = session.setTarget(reset, 'chronicled', chronicledTarget);
   assert.deepEqual(session.resetBannerConfigs(tracked, withChronicled, midPhase), tracked);
   const expired = session.resetBannerConfigs(tracked, current, midPhase);
-  assert.equal(expired.modes.chronicled.config, null);
+  assert.equal(expired.modes.chronicled.config.custom, true);
   assert.equal(expired.modes.chronicled.targetId, null);
   assert.equal(expired.modes.chronicled.state.fivePity, 50);
+});
+
+test('a phase without an official Chronicled pool starts with an editable, usable custom pool', () => {
+  const save = session.createSave(current, midPhase);
+  const { bannerId, config, targetId } = save.modes.chronicled;
+  assert.equal(bannerId, 'custom-chronicled');
+  assert.equal(config.custom, true);
+  assert.deepEqual(config.drops, current.standard.drops);
+  assert.equal(targetId, null);
+  const [target] = config.drops.fiveCharacters;
+  const tracked = session.setTarget(save, 'chronicled', target);
+  assert.equal(draw(tracked, 'chronicled', [.001, .1]).results[0].itemId, target);
+
+  const edited = { ...config, drops: { ...config.drops, fiveWeapons: [] } };
+  const customized = session.setBanner(tracked, 'chronicled', bannerId, edited);
+  assert.deepEqual(session.readSave(customized, current, midPhase).modes.chronicled, customized.modes.chronicled);
+});
+
+test('old inactive Chronicled saves get the default while explicit disabling survives reload', () => {
+  const save = session.createSave(current, midPhase);
+  const disabled = session.setBanner(save, 'chronicled', null, null);
+  assert.deepEqual(session.readSave(disabled, current, midPhase).modes.chronicled, disabled.modes.chronicled);
+  assert.deepEqual(session.resetBannerConfigs(disabled, current, midPhase).modes.chronicled, save.modes.chronicled);
+
+  const legacy = structuredClone(disabled);
+  const pool = legacy.modes.chronicled;
+  delete pool.disabled;
+  pool.state.fivePity = 45;
+  pool.state.total = 99;
+  pool.obtained[weaponTarget] = { count: 2 };
+  pool.rewards.stardust = 40;
+  const migrated = session.readSave(legacy, current, midPhase).modes.chronicled;
+  assert.deepEqual(migrated.config, save.modes.chronicled.config);
+  assert.deepEqual(migrated.state, pool.state);
+  assert.equal(migrated.obtained[weaponTarget].count, 2);
+  assert.deepEqual(migrated.rewards, pool.rewards);
 });
 
 test('custom starting state changes only the chosen pool and requires a target for Fate Points', () => {
@@ -208,7 +244,7 @@ test('Chronicled Wish requires valid path selection, limits five stars to that c
   const rollover = session.setBanner(weapon.save, 'chronicled', 'test-next-chronicled', withChronicled.chronicled);
   assert.equal(rollover.modes.chronicled.targetId, null);
   assert.deepEqual(rollover.modes.chronicled.state, { ...weapon.save.modes.chronicled.state, fatePoints: 0, upCyclePulls: 0 });
-  assert.equal(session.createSave(withChronicled, Date.parse(current.endsAt)).modes.chronicled.config, null);
+  assert.equal(session.createSave(withChronicled, Date.parse(current.endsAt)).modes.chronicled.config.custom, true);
 });
 
 test('standard wishes track their own pity without UP and award an eighth five-star character across pools', () => {
@@ -271,7 +307,7 @@ test('v1 migration preserves names, catalogs and summary; v2 restores all four m
   save = draw(session.setTarget(save, 'chronicled', chronicledTarget), 'chronicled', [.001, .1]).save;
   save = draw(save, 'standard', [.99, .1]).save;
   const envelope = JSON.parse(JSON.stringify(session.exportSave(save, new Date(midPhase))));
-  const imported = session.readSave(envelope, current, midPhase);
+  const imported = session.readSave(envelope, withChronicled, midPhase);
   assert.deepEqual(imported, save);
   assert.equal(imported.weaponTypes.自定义武器, '双手剑');
   assert.equal(session.ownedCount(imported, 'custom:character:5:自定义五星'), 1);

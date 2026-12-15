@@ -15,8 +15,12 @@ var WishSession = (function (engine, banners, catalog) {
     return { bannerId: banner?.id ?? null, config, targetId: null, state, obtained: {}, rewards: { ...rewards } };
   }
 
+  function customChronicled(preset) {
+    return { id: 'custom-chronicled', name: '自定义集录祈愿', custom: true, drops: preset.standard.drops };
+  }
+
   function createSave(preset = banners.current, time = Date.now()) {
-    const chronicled = banners.getActiveChronicled(preset, time);
+    const chronicled = banners.getActiveChronicled(preset, time) ?? customChronicled(preset);
     return {
       catalogs: catalog.defaultCatalogs,
       catalogRevision: undefined,
@@ -56,13 +60,17 @@ var WishSession = (function (engine, banners, catalog) {
     if (config === null ? bannerId !== null : typeof bannerId !== 'string' || !bannerId.trim()) {
       throw new Error('卡池期号无效');
     }
-    if (key === 'weapon' || key === 'chronicled') {
-      if (mode.bannerId !== bannerId || (mode.targetId && !engine.targetOptions(key, config).includes(mode.targetId))) {
-        return withMode(save, key, { ...mode, bannerId, config, targetId: null,
-          state: { ...mode.state, fatePoints: 0, upCyclePulls: 0 } });
-      }
+    const next = { ...mode, bannerId, config };
+    if (key === 'chronicled') {
+      if (config === null) next.disabled = true;
+      else delete next.disabled;
     }
-    return withMode(save, key, { ...mode, bannerId, config });
+    if ((key === 'weapon' || key === 'chronicled') &&
+        (mode.bannerId !== bannerId || (mode.targetId && !engine.targetOptions(key, config).includes(mode.targetId)))) {
+      next.targetId = null;
+      next.state = { ...mode.state, fatePoints: 0, upCyclePulls: 0 };
+    }
+    return withMode(save, key, next);
   }
 
   function setStartingState(save, key, inputs) {
@@ -277,6 +285,13 @@ var WishSession = (function (engine, banners, catalog) {
         balance[name] = amount;
       }
       parsed.modes[key] = { bannerId: mode.bannerId, config: mode.config, targetId: mode.targetId, state, obtained, rewards: balance };
+      if (key === 'chronicled' && mode.config === null && mode.disabled === true) parsed.modes[key].disabled = true;
+    }
+    const chronicled = parsed.modes.chronicled;
+    // Old saves could have no default Chronicled pool without the user disabling it.
+    if (!chronicled.disabled && !chronicled.config?.custom && !banners.getActiveChronicled(preset, time)) {
+      const custom = customChronicled(preset);
+      return setBanner(parsed, 'chronicled', custom.id, custom);
     }
     return parsed;
   }
