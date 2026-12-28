@@ -349,3 +349,21 @@ test('a custom Chronicled pool using a preview character resumes with the regist
   assert.equal(session.ownedCount(restored, id), 2);
   assert.equal(draw(restored, 'chronicled', [.001]).results[0].itemId, id);
 });
+
+test('7.4 custom weapon targets and four-star drops migrate to registered IDs', () => {
+  const save = fresh();
+  const mode = save.modes.weapon;
+  const previous = ['custom:weapon:5:吹葭', 'custom:weapon:5:金滕之镗'];
+  mode.config = {
+    ...mode.config, custom: true,
+    featured: { ...mode.config.featured, fiveWeapons: previous },
+    drops: { ...mode.config.drops, fiveWeapons: previous, fourCharacters: ['custom:character:4:青枰'] }
+  };
+  mode.targetId = previous[1];
+  mode.state.fatePoints = 1;
+  const restored = session.readSave(save, current, midPhase).modes.weapon;
+  assert.deepEqual(restored.config.featured.fiveWeapons, ['weapon:13518', 'weapon:13519']);
+  assert.deepEqual(restored.config.drops.fourCharacters, ['character:10000144']);
+  assert.equal(restored.targetId, 'weapon:13519');
+  assert.equal(restored.state.fatePoints, 1);
+});

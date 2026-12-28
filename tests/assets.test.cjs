@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { createHash } = require('node:crypto');
-const { itemsById } = require('../data/catalog.js');
+const { itemsById, defaultCatalogs } = require('../data/catalog.js');
 const { current } = require('../data/banners.js');
 
 const root = path.join(__dirname, '..');
@@ -35,4 +35,23 @@ test('all preset drops have a registered image', () => {
   if (current.chronicled) pools.push(current.chronicled);
   const items = new Set(pools.flatMap(pool => Object.values(pool.drops).flat()).map(id => itemsById[id].name));
   for (const name of items) assert.ok(context.ITEM_IMAGES[name]?.length, name);
+});
+
+test('7.4 selections have local icons and stay outside current presets', () => {
+  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  const c = vm.createContext({ ITEM_IMAGES: { ...context.ITEM_IMAGES } });
+  vm.runInContext(app.slice(app.indexOf('var previewIcons'), app.indexOf('function itemImages')), c);
+  for (const [name, group, id] of [
+    ['萍末', 'limitedFive', 'character:10000142'],
+    ['青枰', 'fourCharacters', 'character:10000144'],
+    ['吹葭', 'fiveWeapons', 'weapon:13518'],
+    ['金滕之镗', 'fiveWeapons', 'weapon:13519']
+  ]) {
+    assert.equal(itemsById[id].name, name);
+    assert.ok(defaultCatalogs[group].includes(name));
+    assert.ok(fs.existsSync(path.join(root, c.ITEM_IMAGES[name][0].split('?')[0])));
+    for (const pool of [...current.character, current.weapon, current.standard, current.chronicled].filter(Boolean)) {
+      assert.ok(!Object.values(pool.drops).flat().includes(id));
+    }
+  }
 });

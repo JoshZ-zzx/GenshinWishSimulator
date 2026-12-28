@@ -124,7 +124,13 @@ test('custom saves retain their lineup and switching restores missing preset cha
   assert.deepEqual(plain(c.config.fourPool), [customFour[0]]);
   for (const name of c.WishCatalog.previewFiveCharacters) assert.ok(c.catalogs.limitedFive.includes(name));
   const upgraded = harness({ ...saved, catalogRevision: 1 }).c;
-  assert.deepEqual(plain(upgraded.catalogs.limitedFive).filter(name => upgraded.WishCatalog.previewFiveCharacters.includes(name)), []);
+  assert.deepEqual(plain(upgraded.catalogs.limitedFive).filter(name => upgraded.WishCatalog.previewFiveCharacters.includes(name)), ['萍末']);
+  assert.ok(upgraded.catalogs.fourCharacters.includes('青枰'));
+  assert.ok(upgraded.catalogs.fiveWeapons.includes('吹葭'));
+  assert.deepEqual(plain(upgraded.config), plain(c.config));
+  const edited = harness({ ...saved, catalogRevision: 2 }).c;
+  assert.ok(!edited.catalogs.limitedFive.includes('萍末'));
+  assert.ok(!edited.catalogs.fourCharacters.includes('青枰'));
 
   const featuredFive = preset.fiveStars[1];
   c.selectCurrentBanner(featuredFive);

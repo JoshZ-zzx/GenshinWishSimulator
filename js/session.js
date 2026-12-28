@@ -217,9 +217,10 @@ var WishSession = (function (engine, banners, catalog) {
   }
 
   function idForPreview(id) {
-    if (typeof id !== 'string' || !id.startsWith('custom:character:5:')) return id;
+    if (typeof id !== 'string' || !id.startsWith('custom:')) return id;
     const item = catalog.findItem(id);
-    return item && catalog.previewFiveCharacters.includes(item.name) ? item.id : id;
+    return item && (catalog.previewFiveCharacters.includes(item.name) ||
+      ['青枰', '吹葭', '金滕之镗'].includes(item.name)) ? item.id : id;
   }
 
   function readSave(payload, preset = banners.current, time = Date.now()) {
@@ -252,15 +253,20 @@ var WishSession = (function (engine, banners, catalog) {
           (mode.config === null ? mode.bannerId !== null : typeof mode.bannerId !== 'string' || !mode.bannerId.trim())) {
         throw new Error('文件缺少祈愿状态或配置');
       }
-      const fiveCharacters = mode.config?.drops?.fiveCharacters;
-      if (Array.isArray(fiveCharacters)) {
-        const ids = fiveCharacters.map(idForPreview);
-        if (ids.some((id, index) => id !== fiveCharacters[index])) {
-          const config = { ...mode.config, drops: { ...mode.config.drops, fiveCharacters: Array.from(new Set(ids)) } };
-          if (Array.isArray(config.displayPairs)) config.displayPairs = config.displayPairs.map(pair =>
-            pair ? { ...pair, character: idForPreview(pair.character) } : pair);
-          mode = { ...mode, config, targetId: idForPreview(mode.targetId) };
+      if (object(mode.config?.drops)) {
+        const config = { ...mode.config, drops: { ...mode.config.drops } };
+        if (object(config.featured)) config.featured = { ...config.featured };
+        for (const list of [config.drops, config.featured]) {
+          if (!object(list)) continue;
+          for (const group of ['fiveCharacters', 'fourCharacters', 'fiveWeapons']) {
+            if (!Array.isArray(list[group])) continue;
+            const ids = list[group].map(idForPreview);
+            if (ids.some((id, i) => id !== list[group][i])) list[group] = [...new Set(ids)];
+          }
         }
+        if (Array.isArray(config.displayPairs)) config.displayPairs = config.displayPairs.map(pair =>
+          pair ? { ...pair, character: idForPreview(pair.character), weapon: idForPreview(pair.weapon) } : pair);
+        mode = { ...mode, config, targetId: idForPreview(mode.targetId) };
       }
       validateConfig(key, mode.config);
       if (mode.targetId !== null && !engine.targetOptions(key, mode.config).includes(mode.targetId)) {

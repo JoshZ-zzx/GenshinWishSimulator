@@ -102,6 +102,18 @@
         } else host.textContent = itemTypeLabel(item);
       }
 
+      // Original symbols for previews without a portrait or weapon image.
+      var previewIcons = {
+        "萍末": ["./assets/characters/pingmo.svg"],
+        "青枰": ["./assets/characters/qingping.svg"],
+        "吹葭": ["./assets/weapons/chuijia.svg"],
+        "金滕之镗": ["./assets/weapons/jinteng.svg"]
+      };
+
+      for (const name of Object.keys(previewIcons)) {
+        if (!ITEM_IMAGES[name]) ITEM_IMAGES[name] = previewIcons[name];
+      }
+
       function itemImages(name, itemId) {
         var item = itemId ? WishCatalog.itemsById[itemId] : WishCatalog.getItem(name);
         var imageName = item ? item.name : WishCatalog.normalizeName(name);
@@ -588,7 +600,7 @@
         });
         return Object.assign({}, save, {
           catalogs: catalogs,
-          catalogRevision: 1,
+          catalogRevision: 2,
           elements: elementMap,
           weaponTypes: Object.keys(weaponTypes).length ? weaponTypes : undefined,
           modes: Object.assign({}, save.modes, { character: character })
@@ -606,6 +618,14 @@
             return !catalogs.limitedFive.includes(name) && !catalogs.standardFive.includes(name);
           });
           catalogs.limitedFive.unshift(...preview);
+        }
+
+        if ((saved.catalogRevision || 0) < 2) {
+          if (!catalogs.limitedFive.includes("萍末") && !catalogs.standardFive.includes("萍末")) catalogs.limitedFive.unshift("萍末");
+          if (!catalogs.fourCharacters.includes("青枰")) catalogs.fourCharacters.unshift("青枰");
+          for (var weapon of ["吹葭", "金滕之镗"]) {
+            if (!catalogs.fiveWeapons.includes(weapon)) catalogs.fiveWeapons.push(weapon);
+          }
         }
 
         // Keep the former preset characters available in legacy custom catalogs.
