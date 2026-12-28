@@ -102,18 +102,6 @@
         } else host.textContent = itemTypeLabel(item);
       }
 
-      // Original symbols for previews without a portrait or weapon image.
-      var previewIcons = {
-        "萍末": ["./assets/characters/pingmo.svg"],
-        "青枰": ["./assets/characters/qingping.svg"],
-        "吹葭": ["./assets/weapons/chuijia.svg"],
-        "金滕之镗": ["./assets/weapons/jinteng.svg"]
-      };
-
-      for (const name of Object.keys(previewIcons)) {
-        if (!ITEM_IMAGES[name]) ITEM_IMAGES[name] = previewIcons[name];
-      }
-
       function itemImages(name, itemId) {
         var item = itemId ? WishCatalog.itemsById[itemId] : WishCatalog.getItem(name);
         var imageName = item ? item.name : WishCatalog.normalizeName(name);

@@ -38,9 +38,6 @@ test('all preset drops have a registered image', () => {
 });
 
 test('7.4 selections have local icons and stay outside current presets', () => {
-  const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
-  const c = vm.createContext({ ITEM_IMAGES: { ...context.ITEM_IMAGES } });
-  vm.runInContext(app.slice(app.indexOf('var previewIcons'), app.indexOf('function itemImages')), c);
   for (const [name, group, id] of [
     ['萍末', 'limitedFive', 'character:10000142'],
     ['青枰', 'fourCharacters', 'character:10000144'],
@@ -49,7 +46,8 @@ test('7.4 selections have local icons and stay outside current presets', () => {
   ]) {
     assert.equal(itemsById[id].name, name);
     assert.ok(defaultCatalogs[group].includes(name));
-    assert.ok(fs.existsSync(path.join(root, c.ITEM_IMAGES[name][0].split('?')[0])));
+    assert.match(context.ITEM_IMAGES[name][0], /\.webp\?v=/);
+    assert.deepEqual(manifest.find(entry => entry.name === name).size, [192, 192]);
     for (const pool of [...current.character, current.weapon, current.standard, current.chronicled].filter(Boolean)) {
       assert.ok(!Object.values(pool.drops).flat().includes(id));
     }

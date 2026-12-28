@@ -2177,5 +2177,33 @@
     "urls": [
       "https://patchwiki.biligame.com/images/ys/thumb/3/3d/cuzfc37z4c82kjaips7vbzf48xtfzr1.png/220px-%E6%97%A0%E8%83%8C%E6%99%AF-%E6%AD%A6%E5%99%A8-%E6%98%A5%E6%BD%AE.png"
     ]
+  },
+  {
+    "name": "萍末",
+    "type": "characters",
+    "urls": [
+      "https://raw.githubusercontent.com/FylzX/genshinpull/1c4e742388acb3a2e71d41e91ec5fec6a9d53b0f/public/AvatarIcon/UI_AvatarIcon_Pingmo.webp"
+    ]
+  },
+  {
+    "name": "青枰",
+    "type": "characters",
+    "urls": [
+      "https://static.nanoka.cc/assets/gi/UI_AvatarIcon_Qingping.webp"
+    ]
+  },
+  {
+    "name": "吹葭",
+    "type": "weapons",
+    "urls": [
+      "https://raw.githubusercontent.com/FylzX/genshinpull/1c4e742388acb3a2e71d41e91ec5fec6a9d53b0f/public/WeaponIcon/UI_EquipIcon_Pole_Carpio.webp"
+    ]
+  },
+  {
+    "name": "金滕之镗",
+    "type": "weapons",
+    "urls": [
+      "https://static.nanoka.cc/assets/gi/UI_EquipIcon_Pole_Jiegui.webp"
+    ]
   }
 ]

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15",
+  "generatedAt": "2026-12-28",
   "note": "Non-official fan simulator. Game images and character designs belong to their respective rights holders. Source URLs record provenance, not a grant of license. Images resized and encoded to WebP for this site.",
   "assets": [
     {
@@ -2109,6 +2109,26 @@
       "encoding": "WebP"
     },
     {
+      "name": "萍末",
+      "type": "characters",
+      "urls": [
+        "https://raw.githubusercontent.com/FylzX/genshinpull/1c4e742388acb3a2e71d41e91ec5fec6a9d53b0f/public/AvatarIcon/UI_AvatarIcon_Pingmo.webp"
+      ],
+      "path": "assets/characters/UI_AvatarIcon_Pingmo.webp",
+      "source": "https://raw.githubusercontent.com/FylzX/genshinpull/1c4e742388acb3a2e71d41e91ec5fec6a9d53b0f/public/AvatarIcon/UI_AvatarIcon_Pingmo.webp",
+      "originalSize": [
+        256,
+        256
+      ],
+      "size": [
+        192,
+        192
+      ],
+      "bytes": 16800,
+      "sha256": "234c4d69019c601c64c6ad8e54375d1376536fe614b7c2c5b11a3890f9b75c78",
+      "encoding": "WebP"
+    },
+    {
       "name": "蓝砚",
       "urls": [
         "https://enka.network/ui/UI_AvatarIcon_Lanyan.png",
@@ -2578,6 +2598,26 @@
       ],
       "bytes": 14916,
       "sha256": "c7e464bf260474ebf3de83babaedb53fcdfff8294fcdcd3ad59c9d4126316d3c",
+      "encoding": "WebP"
+    },
+    {
+      "name": "青枰",
+      "type": "characters",
+      "urls": [
+        "https://static.nanoka.cc/assets/gi/UI_AvatarIcon_Qingping.webp"
+      ],
+      "path": "assets/characters/UI_AvatarIcon_Qingping.webp",
+      "source": "https://static.nanoka.cc/assets/gi/UI_AvatarIcon_Qingping.webp",
+      "originalSize": [
+        256,
+        256
+      ],
+      "size": [
+        192,
+        192
+      ],
+      "bytes": 15422,
+      "sha256": "f63fefc14fd6c147e3bdf34a9a6b45080eb3ef459b2984e3bb29be0780e9d059",
       "encoding": "WebP"
     },
     {
@@ -3104,6 +3144,26 @@
       ],
       "bytes": 6690,
       "sha256": "65e5c0187aac93e557ef7783ccb93f791a3edaca689971910a1f6b861d422215",
+      "encoding": "WebP"
+    },
+    {
+      "name": "吹葭",
+      "type": "weapons",
+      "urls": [
+        "https://raw.githubusercontent.com/FylzX/genshinpull/1c4e742388acb3a2e71d41e91ec5fec6a9d53b0f/public/WeaponIcon/UI_EquipIcon_Pole_Carpio.webp"
+      ],
+      "path": "assets/weapons/UI_EquipIcon_Pole_Carpio.webp",
+      "source": "https://raw.githubusercontent.com/FylzX/genshinpull/1c4e742388acb3a2e71d41e91ec5fec6a9d53b0f/public/WeaponIcon/UI_EquipIcon_Pole_Carpio.webp",
+      "originalSize": [
+        256,
+        256
+      ],
+      "size": [
+        192,
+        192
+      ],
+      "bytes": 9268,
+      "sha256": "4d316539631a4729899a6f8b3c232ef289fc097165097ca69a97b017bfe31a74",
       "encoding": "WebP"
     },
     {
@@ -5183,6 +5243,26 @@
       ],
       "bytes": 9108,
       "sha256": "6c52af8dc32a11ac287b1956eaeab6151430c9a4b4e346fb2cb1b9ad8f24ba94",
+      "encoding": "WebP"
+    },
+    {
+      "name": "金滕之镗",
+      "type": "weapons",
+      "urls": [
+        "https://static.nanoka.cc/assets/gi/UI_EquipIcon_Pole_Jiegui.webp"
+      ],
+      "path": "assets/weapons/UI_EquipIcon_Pole_Jiegui.webp",
+      "source": "https://static.nanoka.cc/assets/gi/UI_EquipIcon_Pole_Jiegui.webp",
+      "originalSize": [
+        256,
+        256
+      ],
+      "size": [
+        192,
+        192
+      ],
+      "bytes": 8894,
+      "sha256": "2031e7daf5cf033061295207af92da2f757d880a2e45bc8328f298b38c6fd047",
       "encoding": "WebP"
     },
     {

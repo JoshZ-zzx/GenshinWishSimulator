@@ -294,6 +294,9 @@ var ITEM_IMAGES = {
   "菲谢尔": [
     "./assets/characters/UI_AvatarIcon_Fischl.webp?v=1549da9e4b4b"
   ],
+  "萍末": [
+    "./assets/characters/UI_AvatarIcon_Pingmo.webp?v=234c4d69019c"
+  ],
   "蓝砚": [
     "./assets/characters/UI_AvatarIcon_Lanyan.webp?v=0d7750186b37"
   ],
@@ -360,6 +363,9 @@ var ITEM_IMAGES = {
   "雷电将军": [
     "./assets/characters/UI_AvatarIcon_Shougun.webp?v=c7e464bf2604"
   ],
+  "青枰": [
+    "./assets/characters/UI_AvatarIcon_Qingping.webp?v=f63fefc14fd6"
+  ],
   "香菱": [
     "./assets/characters/UI_AvatarIcon_Xiangling.webp?v=342c88b44b67"
   ],
@@ -413,6 +419,9 @@ var ITEM_IMAGES = {
   ],
   "千岩长枪": [
     "./assets/weapons/UI_EquipIcon_Pole_Lapis.webp?v=65e5c0187aac"
+  ],
+  "吹葭": [
+    "./assets/weapons/UI_EquipIcon_Pole_Carpio.webp?v=4d316539631a"
   ],
   "和璞鸢": [
     "./assets/weapons/UI_EquipIcon_Pole_Morax.webp?v=78479aa9881d"
@@ -710,6 +719,9 @@ var ITEM_IMAGES = {
   ],
   "金流监督": [
     "./assets/weapons/UI_EquipIcon_Catalyst_Wheatley.webp?v=6c52af8dc32a"
+  ],
+  "金滕之镗": [
+    "./assets/weapons/UI_EquipIcon_Pole_Jiegui.webp?v=2031e7daf5cf"
   ],
   "钟剑": [
     "./assets/weapons/UI_EquipIcon_Claymore_Troupe.webp?v=7ca9ee1ba9ef"
